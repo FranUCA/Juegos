@@ -233,6 +233,8 @@ try {
   background:linear-gradient(180deg,#f8df95,#dba93f 55%,#b78323);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 0 rgba(90,55,0,.5);
   transition:transform .8s cubic-bezier(.65,0,.25,1)}
 .vault.open .lid{transform:translateX(105%)}
+.vault.hinted .lid{color:transparent}
+.vault .hole.hint{z-index:1;box-shadow:0 0 0 2px var(--brass-ink),0 0 0 3px #fff8de}
 .rows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
 .row{flex:1 0 auto;min-height:calc(var(--d) + 4px);padding:0 1px;border:1px solid transparent;border-radius:999px}
 .row.active{background:rgba(255,242,212,.42);border-color:#6d4310}
@@ -260,7 +262,7 @@ try {
 .swatch:disabled{opacity:.25}
 .actions{display:flex;gap:8px}
 .actions button{border-radius:12px;padding:12px;font-weight:700}
-.ghost{min-width:96px;background:transparent;border:1px solid rgba(246,239,224,.3)}
+.ghost{min-width:80px;background:transparent;border:1px solid rgba(246,239,224,.3)}
 .ghost:disabled{opacity:.4}
 .primary{flex:1;border:0;background:var(--brass);color:var(--brass-ink);box-shadow:0 3px 0 #8f6a1f}
 .primary:disabled{background:rgba(230,187,88,.2);color:rgba(246,239,224,.5);box-shadow:none}
@@ -312,6 +314,7 @@ dialog li{margin-bottom:8px}
     <p id="msg" role="status"></p>
     <div class="palette" id="palette"></div>
     <div class="actions">
+      <button type="button" class="ghost" id="btnHint">Pista</button>
       <button type="button" class="ghost" id="btnClear">Vaciar</button>
       <button type="button" class="primary" id="btnGo">Comprobar</button>
     </div>
@@ -355,8 +358,9 @@ dialog li{margin-bottom:8px}
     <li><i class="demo" style="background:#fff"></i><b>Marca blanca:</b> el color está en el código, pero en otra posición.</li>
     <li><b>Modo fácil:</b> cada marca aparece sobre la ficha a la que se refiere. Si pones un color más veces de las que está en el código, las de más se quedan sin marca.</li>
     <li><b>Modo difícil:</b> las marcas salen a la derecha y su orden no indica a qué ficha se refiere cada una.</li>
-    <li>Con dos personas, quien esconde el código gana 1 punto por cada intento del otro, y 1 más si no lo descifra.</li>
-    <li>Con teclado: números para los colores, Retroceso para borrar e Intro para comprobar.</li>
+    <li><b>Pista:</b> destapa una ficha del código, arriba y en su sitio. Siempre queda al menos una por descubrir.</li>
+    <li>Con dos personas, quien esconde el código gana 1 punto por cada intento o pista del otro, y 1 más si no lo descifra.</li>
+    <li>Con teclado: números para los colores, Retroceso para borrar, P para pedir una pista e Intro para comprobar.</li>
   </ul>
   <div class="actions"><button type="button" class="primary" id="helpClose">Entendido</button></div>
 </dialog>
@@ -418,7 +422,7 @@ Sala.registrar({
     const plural=(n,one,many)=>n+' '+(n===1?one:many);
     function newGame(cfg,keepScore){
       const old=S||{};
-      S={cfg:{...cfg},rows:[],cur:Array(cfg.pegs).fill(null),sel:0,secret:null,
+      S={cfg:{...cfg},rows:[],cur:Array(cfg.pegs).fill(null),sel:0,secret:null,hints:[],
          phase:cfg.players===2?'set':'play',won:false,points:0,
          maker:keepScore?old.maker:0,score:keepScore?old.score:[0,0],
          played:old.played||0,wins:old.wins||0,numbers:!!old.numbers};
@@ -468,7 +472,7 @@ Sala.registrar({
       hole.replaceChildren(...(c===null?[]:[pegEl(c,pop)]));
       hole.setAttribute('aria-label',label+': '+(c===null?'vacío':COLORS[c][0]));
     }
-    function render(popAt,freshRow){
+    function render(popAt,freshRow,told){
       const {cfg,phase,rows,cur}=S;
       $('board').classList.toggle('easy',cfg.mode==='easy');
       $('mEasy').setAttribute('aria-pressed',cfg.mode==='easy');
@@ -497,9 +501,12 @@ Sala.registrar({
 
       const setting=phase==='set',over=phase==='end';
       $('vault').classList.toggle('open',setting||over);
+      $('vault').classList.toggle('hinted',S.hints.length>0);
       secretEls.forEach((h,i)=>{
-        const c=setting?cur[i]:over?S.secret[i]:null;
-        paint(h,c,(setting&&i===popAt)||(over&&freshRow!==undefined),'Código, hueco '+(i+1));
+        const hinted=S.hints.includes(i);   /* destapada por una pista */
+        const c=setting?cur[i]:over||hinted?S.secret[i]:null;
+        paint(h,c,(setting&&i===popAt)||(over&&freshRow!==undefined)||i===told,'Código, hueco '+(i+1));
+        h.classList.toggle('hint',hinted);
         h.classList.toggle('sel',setting&&i===S.sel);
         h.disabled=!setting;
       });
@@ -515,9 +522,12 @@ Sala.registrar({
         msg='<strong>Jugador '+(S.maker+1)+', esconde tu código</strong><span>Que no mire la otra persona.</span>';
       }else if(over){
         const title=S.won?'¡Descifrado en '+plural(n,'intento','intentos')+'!':'Se acabaron los intentos';
-        const sub=two?'Jugador '+(S.maker+1)+' suma '+plural(S.points,'punto','puntos')+'.'
-          :(S.won?'':'Arriba tienes el código. ')+'Partidas ganadas: '+S.wins+' de '+S.played+'.';
+        const used=S.hints.length;
+        const sub=two?'Jugador '+(S.maker+1)+' suma '+plural(S.points,'punto','puntos')+(used?' ('+used+' por pistas)':'')+'.'
+          :(S.won?'':'Arriba tienes el código. ')+(used?'Has usado '+plural(used,'pista','pistas')+'. ':'')+'Partidas ganadas: '+S.wins+' de '+S.played+'.';
         msg='<strong>'+title+'</strong><span>'+sub+'</span>';
+      }else if(told!==undefined){
+        msg='<span><b>Pista:</b> en la posición '+(told+1)+' va el color '+COLORS[S.secret[told]][0].toLowerCase()+'.</span>';
       }else if(n===0){
         msg='<span>'+(two?'Jugador '+(2-S.maker)+', te toca descifrar.':'Toca los colores para llenar la fila de abajo. Hay '+possibleCodes(cfg)+' códigos posibles.')+'</span>';
       }else{
@@ -529,6 +539,8 @@ Sala.registrar({
       $('msg').innerHTML=msg;
 
       $('palette').hidden=over;$('btnClear').hidden=over;
+      $('btnHint').hidden=phase!=='play'||!!ask;
+      $('btnHint').disabled=unknown().length<2;
       swatches.forEach(b=>{b.disabled=setting&&!cfg.repeat&&cur.includes(b.color);});
       $('btnClear').textContent=ask?'Cancelar':'Vaciar';
       $('btnClear').disabled=!ask&&cur.every(v=>v===null);
@@ -550,7 +562,7 @@ Sala.registrar({
       if(a.bottom>b.bottom)box.scrollTop+=a.bottom-b.bottom+2;
       else if(a.top<b.top)box.scrollTop-=b.top-a.top+2;
     }
-    function update(popAt,freshRow){render(popAt,freshRow);fit();follow();sala.guardar(S);}
+    function update(popAt,freshRow,told){render(popAt,freshRow,told);fit();follow();sala.guardar(S);}
 
     /* ----- jugadas ----- */
     function nextEmpty(from){
@@ -588,10 +600,23 @@ Sala.registrar({
       const won=res.b===S.cfg.pegs;
       if(won||S.rows.length===S.cfg.tries){
         S.phase='end';S.won=won;S.sel=-1;
-        if(S.cfg.players===2){S.points=S.rows.length+(won?0:1);S.score[S.maker]+=S.points;}
+        if(S.cfg.players===2){S.points=S.rows.length+S.hints.length+(won?0:1);S.score[S.maker]+=S.points;}
         else{S.played++;if(won)S.wins++;}
       }
       update(undefined,S.rows.length-1);
+    }
+    /* Posiciones que aún no se saben: ni destapadas ni, en modo fácil, ya con marca negra */
+    function unknown(){
+      if(S.phase!=='play')return [];
+      return S.secret.map((v,i)=>i).filter(i=>!S.hints.includes(i)
+        &&!(S.cfg.mode==='easy'&&S.rows.some(r=>r.g[i]===S.secret[i])));
+    }
+    function hint(){
+      const left=unknown();
+      if(left.length<2)return;          /* siempre queda una por descubrir */
+      const i=left[rnd(left.length)];
+      ask=null;S.hints.push(i);
+      update(undefined,undefined,i);
     }
     function pickMode(mode){
       ask=null;
@@ -606,6 +631,8 @@ Sala.registrar({
     $('mEasy').addEventListener('click',()=>pickMode('easy'));
     $('mHard').addEventListener('click',()=>pickMode('hard'));
     $('btnGo').addEventListener('click',go);
+    /* tras tocarlo se suelta el foco, para que Intro compruebe y no pida otra pista */
+    $('btnHint').addEventListener('click',e=>{if(e.detail)e.currentTarget.blur();hint();});
     $('btnClear').addEventListener('click',()=>{if(ask)ask=null;else{S.cur=blank();S.sel=0;}update();});
     $('btnHelp').addEventListener('click',()=>$('dlgHelp').showModal());
     $('helpClose').addEventListener('click',()=>$('dlgHelp').close());
@@ -631,6 +658,7 @@ Sala.registrar({
     if(saved&&saved.cfg&&SETS[saved.cfg.colors]&&Array.isArray(saved.rows)&&Array.isArray(saved.cur))S=saved;
     else newGame(DEFAULTS,false);
     if(!MODE[S.cfg.mode])S.cfg.mode='hard';
+    if(!Array.isArray(S.hints))S.hints=[];   /* partidas guardadas antes de las pistas */
     build();update();
     new ResizeObserver(()=>{fit();follow();}).observe($('board'));
 
@@ -643,6 +671,7 @@ Sala.registrar({
         const k=Number(e.key),t=e.composedPath()[0];
         if(k>=1&&k<=S.cfg.colors){e.preventDefault();place(SETS[S.cfg.colors][k-1]);}
         else if(e.key==='Backspace'){e.preventDefault();erase();}
+        else if(e.key==='p'||e.key==='P'){e.preventDefault();hint();}
         else if(e.key==='Enter'&&S.phase!=='end'&&!S.cur.includes(null)&&!(t.closest&&t.closest('.controls,.actions,a'))){e.preventDefault();go();}
       }
     };
