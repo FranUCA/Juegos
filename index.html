@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sala de juegos</title>
+<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil o difícil, solo o entre dos personas, del tipo Mastermind o Toros y Vacas.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<!--
+  SALA DE JUEGOS: un único archivo HTML para todos los juegos.
+
+  Orden del archivo
+    1. Estilos y estructura de la sala (menú y barra superior).
+    2. Motor de la sala (objeto Sala): registra juegos, navega y guarda partidas.
+    3. Un bloque por juego: <template id="t-ID"> con sus estilos y su HTML,
+       y un <script> que llama a Sala.registrar({...}).
+    4. Al final, una plantilla para añadir juegos nuevos.
+
+  Cada juego se dibuja en su propio "shadow root", así que sus estilos y sus id
+  no chocan con los de los demás juegos.
+-->
+<style>
+:root{
+  --felt:#123634; --felt-deep:#0a2423; --ink:#f6efe0; --ink-soft:#b5cbc4; --brass:#e6bb58; --brass-ink:#2b1d06;
+  --display:'Fraunces',Georgia,serif; --body:'Atkinson Hyperlegible',system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--felt-deep) radial-gradient(120% 80% at 50% 0,var(--felt),var(--felt-deep));color:var(--ink);font:15px/1.35 var(--body);-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.sala{height:100%;margin:0 auto;display:flex;flex-direction:column;gap:9px;padding:calc(8px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+.barra{display:flex;align-items:center;gap:10px;min-height:32px}
+.barra a{color:var(--ink);text-decoration:none;white-space:nowrap;font-size:13px;padding:5px 11px 5px 9px;border:1px solid rgba(246,239,224,.3);border-radius:999px}
+.barra h1{margin:0;font:800 24px/1 var(--display);white-space:nowrap}
+.barra p{margin:0 0 0 auto;text-align:right;font-size:12.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.escenario{flex:1;min-height:0}
+.juego{height:100%}
+.inicio{flex:1;min-height:0;overflow-y:auto;margin:0 -12px;padding:14px 12px}
+.inicio h1{margin:0 0 4px;font:800 36px/1.05 var(--display);text-wrap:balance}
+.inicio>p{margin:0 0 20px;color:var(--ink-soft)}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.carta{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;color:var(--ink);text-decoration:none;background:rgba(246,239,224,.07);border:1px solid rgba(246,239,224,.16);box-shadow:0 8px 18px rgba(0,0,0,.28);transition:transform .12s}
+.carta:hover{transform:translateY(-2px);border-color:var(--brass)}
+.icono{flex:none;width:68px;height:68px;display:grid;place-items:center;font-size:34px;border-radius:14px;background:linear-gradient(180deg,#d6ab72,#b07f4a);box-shadow:inset 0 -3px 0 rgba(75,40,10,.45)}
+.carta b{display:block;font:800 21px/1.15 var(--display)}
+.carta small{display:block;margin-top:3px;font-size:13px;color:var(--ink-soft)}
+.libre{display:grid;place-items:center;min-height:96px;padding:14px;text-align:center;color:var(--ink-soft);border:2px dashed rgba(246,239,224,.22);border-radius:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="sala" id="sala">
+  <header class="barra" id="barra" hidden>
+    <a href="#inicio">‹ Juegos</a>
+    <h1 id="titulo"></h1>
+    <p id="marcador"></p>
+  </header>
+  <main class="inicio" id="inicio">
+    <h1>Sala de juegos</h1>
+    <p>Elige a qué jugar.</p>
+    <div class="lista" id="lista"></div>
+  </main>
+  <div class="escenario" id="escenario" hidden></div>
+</div>
+
+<!-- Estilos básicos que reciben todos los juegos -->
+<template id="t-base">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button{-webkit-appearance:none;appearance:none;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</template>
+
+<script>
+/* ============================ MOTOR DE LA SALA ============================ */
+const Sala = (() => {
+  'use strict';
+  const juegos = new Map();     // id -> ficha del juego (lo que se pasa a registrar)
+  const abiertos = new Map();   // id -> {caja, root, api, texto}
+  let actual = null, previo = {};
+  const $ = id => document.getElementById(id);
+
+  function registrar(juego) { juegos.set(juego.id, juego); }
+
+  function montar(juego) {
+    const caja = document.createElement('div');
+    caja.className = 'juego';
+    $('escenario').append(caja);
+    const root = caja.attachShadow({ mode: 'open' });
+    root.append($('t-base').content.cloneNode(true), $('t-' + juego.id).content.cloneNode(true));
+    const reg = { caja, root, api: {}, texto: '' };
+    abiertos.set(juego.id, reg);
+    const clave = 'sala.' + juego.id;
+    /* Lo que cada juego puede pedirle a la sala */
+    const sala = {
+      guardar(datos) { try { localStorage.setItem(clave, JSON.stringify(datos)); } catch (e) {} },
+      cargar() {
+        if (previo[juego.id]) return previo[juego.id];
+        try { return JSON.parse(localStorage.getItem(clave)); } catch (e) { return null; }
+      },
+      marcador(texto) {
+        reg.texto = texto;
+        if (actual === juego.id) $('marcador').textContent = texto;
+      }
+    };
+    reg.api = juego.crear(root, sala) || {};
+  }
+
+  function salir() {
+    const reg = abiertos.get(actual);
+    if (reg) {
+      reg.root.querySelectorAll('dialog[open]').forEach(d => d.close());
+      reg.api.ocultar?.();
+      reg.caja.hidden = true;
+    }
+    actual = null;
+  }
+
+  /* La dirección (#cromoclave, #inicio...) decide qué se ve */
+  function ir() {
+    const juego = juegos.get(location.hash.slice(1));
+    salir();
+    $('inicio').hidden = !!juego;
+    $('barra').hidden = $('escenario').hidden = !juego;
+    $('sala').style.maxWidth = (juego ? juego.ancho || 440 : 720) + 'px';
+    if (!juego) return;
+    actual = juego.id;
+    $('titulo').innerHTML = juego.tituloHTML || juego.titulo;
+    $('titulo').setAttribute('aria-label', juego.titulo);
+    const reg = abiertos.get(juego.id);
+    $('marcador').textContent = reg ? reg.texto : '';
+    if (reg) { reg.caja.hidden = false; reg.api.mostrar?.(); }
+    else montar(juego);
+  }
+
+  function pintarMenu() {
+    const cartas = [...juegos.values()].map(j => {
+      const a = document.createElement('a');
+      a.className = 'carta';
+      a.href = '#' + j.id;
+      a.innerHTML = '<span class="icono" aria-hidden="true">' + (j.icono || '🎲') + '</span>' +
+        '<span><b>' + j.titulo + '</b><small>' + (j.descripcion || '') + '</small></span>';
+      return a;
+    });
+    const libre = document.createElement('div');
+    libre.className = 'libre';
+    libre.textContent = 'Aquí irá tu próximo juego';
+    $('lista').replaceChildren(...cartas, libre);
+  }
+
+  function arrancar(datos) {
+    previo = (datos && datos.juegos) || {};
+    pintarMenu();
+    addEventListener('hashchange', ir);
+    ir();
+  }
+
+  addEventListener('keydown', e => {
+    if (actual && !e.ctrlKey && !e.metaKey && !e.altKey) abiertos.get(actual)?.api.tecla?.(e);
+  });
+  window.claude?.hot?.snapshot?.(() => {
+    const estado = { ...previo };
+    abiertos.forEach((reg, id) => { if (reg.api.estado) estado[id] = reg.api.estado(); });
+    return { juegos: estado };
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    const hot = window.claude?.hot;
+    hot?.ready ? hot.ready(arrancar) : arrancar(hot?.data ?? {});
+  });
+
+  return { registrar };
+})();
+</script>
+
+<!-- ============================ JUEGO: CROMOCLAVE ============================ -->
+<template id="t-cromoclave">
+<style>
+.app{--d:34px;--wood-hi:#d6ab72;--wood-lo:#b07f4a;height:100%;display:flex;flex-direction:column;gap:9px}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mode{display:flex;padding:2px;border:1px solid rgba(246,239,224,.3);border-radius:999px}
+.mode button{border:0;border-radius:999px;background:none;padding:4px 14px;font-size:13px}
+.mode button[aria-pressed="true"]{background:var(--brass);color:var(--brass-ink);font-weight:700}
+.tools{display:flex;gap:6px}
+.tools button{background:transparent;border:1px solid rgba(246,239,224,.3);border-radius:999px;padding:5px 11px;font-size:13px}
+
+/* tablero */
+.board{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px;border-radius:18px;-webkit-user-select:none;user-select:none;
+  background:repeating-linear-gradient(91deg,rgba(84,45,10,.09) 0 1px,transparent 1px 7px,rgba(255,232,190,.11) 7px 9px,transparent 9px 19px,rgba(84,45,10,.06) 19px 22px,transparent 22px 31px),linear-gradient(180deg,var(--wood-hi),var(--wood-lo));
+  box-shadow:inset 0 1px 0 rgba(255,238,205,.6),inset 0 -3px 0 rgba(75,40,10,.45),0 12px 26px rgba(0,0,0,.4)}
+.line{display:grid;grid-template-columns:20px minmax(0,1fr) 54px;align-items:center;column-gap:5px}
+.n{font-size:12px;font-weight:700;color:#3f2408;text-align:right;font-variant-numeric:tabular-nums}
+.holes{display:flex;justify-content:space-evenly;align-items:center}
+.hole{position:relative;flex:none;width:var(--d);height:var(--d);padding:0;border:0;border-radius:50%;
+  background:radial-gradient(circle,#4a2a0c 0 13%,transparent 16%),#aa7843;
+  box-shadow:inset 0 2px 4px rgba(60,30,5,.65),0 1px 0 rgba(255,236,200,.55)}
+.peg{--c:#888;position:absolute;inset:6%;display:grid;place-items:center;border-radius:50%;
+  font:700 calc(var(--d)*.4)/1 var(--body);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);
+  background:radial-gradient(circle at 34% 27%,rgba(255,255,255,.85) 0 4%,rgba(255,255,255,.22) 17%,transparent 34%),radial-gradient(circle at 45% 38%,var(--c) 48%,color-mix(in srgb,var(--c) 58%,#000) 100%),var(--c);
+  box-shadow:0 2px 4px rgba(35,14,0,.6),inset 0 0 0 1px rgba(255,255,255,.2)}
+.peg.light{color:#1c1408;text-shadow:none}
+.numbers .peg::after{content:attr(data-n)}
+.pop{animation:pop .24s ease-out both}
+@keyframes pop{from{transform:scale(1.4);opacity:0}to{transform:scale(1);opacity:1}}
+.secret{padding:0 2px 7px;margin-bottom:3px;border-bottom:2px solid rgba(92,52,14,.45);box-shadow:0 1px 0 rgba(255,236,200,.45)}
+.vault{position:relative;overflow:hidden;border-radius:999px;padding:3px 0}
+.vault .hole.sel{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px #4a2a0c}
+.lid{position:absolute;inset:0;display:grid;place-items:center;border-radius:999px;color:var(--brass-ink);font:800 13px/1 var(--display);letter-spacing:.14em;
+  background:linear-gradient(180deg,#f8df95,#dba93f 55%,#b78323);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 0 rgba(90,55,0,.5);
+  transition:transform .8s cubic-bezier(.65,0,.25,1)}
+.vault.open .lid{transform:translateX(105%)}
+.rows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+.row{flex:1 0 auto;min-height:calc(var(--d) + 4px);padding:0 1px;border:1px solid transparent;border-radius:999px}
+.row.active{background:rgba(255,242,212,.42);border-color:#6d4310}
+.row.active .hole.sel{box-shadow:0 0 0 2px var(--ink),0 0 0 4px #4a2a0c,inset 0 2px 4px rgba(60,30,5,.6)}
+.keys{display:grid;grid-template-columns:repeat(var(--kc,3),auto);justify-content:center;align-content:center;gap:3px}
+.key{width:calc(var(--d)*.27);height:calc(var(--d)*.27);min-width:8px;min-height:8px;border-radius:50%;background:#8d5d30;box-shadow:inset 0 1px 2px rgba(50,22,0,.75)}
+.key.b{background:radial-gradient(circle at 34% 28%,#9a98a3,#121015 48%);box-shadow:0 1px 2px rgba(0,0,0,.65)}
+.key.w{background:radial-gradient(circle at 34% 28%,#fff 45%,#cec5b2);box-shadow:0 1px 2px rgba(0,0,0,.65)}
+.row.fresh .key.b,.row.fresh .key.w,.row.fresh .mark{animation:pop .3s ease-out both;animation-delay:calc(var(--i)*90ms)}
+.mark{position:absolute;z-index:1;right:-3px;bottom:-2px;width:calc(var(--d)*.44);height:calc(var(--d)*.44);min-width:12px;min-height:12px;border-radius:50%}
+.mark.b{background:radial-gradient(circle at 34% 28%,#9a98a3,#0e0c11 50%);box-shadow:0 0 0 2px #f6efe0,0 2px 3px 2px rgba(0,0,0,.5)}
+.mark.w{background:radial-gradient(circle at 34% 28%,#fff 55%,#ded6c3);box-shadow:0 0 0 2px #1c1206,0 2px 3px 2px rgba(0,0,0,.5)}
+.board.easy .line{grid-template-columns:20px minmax(0,1fr) 20px}
+.board.easy .keys{display:none}
+.board.easy .rows{padding-bottom:5px}
+
+/* paleta y botones */
+.dock{display:flex;flex-direction:column;gap:9px}
+#msg{margin:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--ink-soft);text-wrap:balance}
+#msg strong{color:var(--ink);font:800 20px/1.2 var(--display)}
+.palette{display:flex;justify-content:center;gap:6px}
+.swatch{position:relative;flex:1;max-width:44px;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
+.swatch .peg{inset:0;transition:transform .08s}
+.swatch:active .peg{transform:scale(.88)}
+.swatch:disabled{opacity:.25}
+.actions{display:flex;gap:8px}
+.actions button{border-radius:12px;padding:12px;font-weight:700}
+.ghost{min-width:96px;background:transparent;border:1px solid rgba(246,239,224,.3)}
+.ghost:disabled{opacity:.4}
+.primary{flex:1;border:0;background:var(--brass);color:var(--brass-ink);box-shadow:0 3px 0 #8f6a1f}
+.primary:disabled{background:rgba(230,187,88,.2);color:rgba(246,239,224,.5);box-shadow:none}
+
+/* ventanas */
+dialog{width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:18px;border:0;border-radius:18px;background:var(--felt);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(246,239,224,.18)}
+dialog::backdrop{background:rgba(3,16,15,.72)}
+h2{margin:0 0 12px;font:800 22px/1.1 var(--display)}
+fieldset{margin:0 0 11px;padding:0;border:0;min-width:0}
+legend{padding:0;margin-bottom:5px;font-size:13px;font-weight:700;color:var(--ink-soft)}
+.seg{display:flex;gap:6px}
+.seg label{position:relative;flex:1;padding:8px 4px;text-align:center;border:1px solid rgba(246,239,224,.28);border-radius:10px;cursor:pointer}
+.seg label:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--brass);border-color:var(--brass);color:var(--brass-ink);font-weight:700}
+.check{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.check input{flex:none;width:19px;height:19px;accent-color:var(--brass)}
+dialog .actions{margin-top:14px}
+dialog ul{margin:0;padding-left:18px}
+dialog li{margin-bottom:8px}
+.demo{display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:50%;vertical-align:-1px}
+</style>
+
+<div class="app">
+  <div class="controls">
+    <div class="mode" role="group" aria-label="Modo de juego">
+      <button type="button" id="mEasy" aria-pressed="false">Fácil</button>
+      <button type="button" id="mHard" aria-pressed="true">Difícil</button>
+    </div>
+    <div class="tools">
+      <button type="button" id="btnHelp">Reglas</button>
+      <button type="button" id="btnCfg">Ajustes</button>
+    </div>
+  </div>
+
+  <div class="board" id="board">
+    <div class="line secret">
+      <span class="n" aria-hidden="true">★</span>
+      <div class="vault" id="vault">
+        <div class="holes" id="secretHoles"></div>
+        <div class="lid" aria-hidden="true">CÓDIGO SECRETO</div>
+      </div>
+      <span></span>
+    </div>
+    <div class="rows" id="rows"></div>
+  </div>
+
+  <div class="dock">
+    <p id="msg" role="status"></p>
+    <div class="palette" id="palette"></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="btnClear">Vaciar</button>
+      <button type="button" class="primary" id="btnGo">Comprobar</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgCfg" aria-label="Ajustes">
+  <h2>Ajustes</h2>
+  <fieldset><legend>Jugadores</legend><div class="seg">
+    <label><input type="radio" name="players" id="pl1" value="1">Contra la máquina</label>
+    <label><input type="radio" name="players" id="pl2" value="2">Dos personas</label>
+  </div></fieldset>
+  <fieldset><legend>Colores disponibles</legend><div class="seg">
+    <label><input type="radio" name="colors" id="co6" value="6">6</label>
+    <label><input type="radio" name="colors" id="co7" value="7">7</label>
+    <label><input type="radio" name="colors" id="co8" value="8">8</label>
+  </div></fieldset>
+  <fieldset><legend>Fichas del código</legend><div class="seg">
+    <label><input type="radio" name="pegs" id="pg4" value="4">4</label>
+    <label><input type="radio" name="pegs" id="pg5" value="5">5</label>
+  </div></fieldset>
+  <fieldset><legend>Intentos</legend><div class="seg">
+    <label><input type="radio" name="tries" id="tr8" value="8">8</label>
+    <label><input type="radio" name="tries" id="tr10" value="10">10</label>
+    <label><input type="radio" name="tries" id="tr12" value="12">12</label>
+  </div></fieldset>
+  <label class="check"><input type="checkbox" id="repeat">El código puede repetir colores</label>
+  <label class="check"><input type="checkbox" id="numbers">Numerar las fichas (ayuda para daltonismo)</label>
+  <div class="actions">
+    <button type="button" class="ghost" id="cfgClose">Cerrar</button>
+    <button type="button" class="primary" id="cfgStart">Empezar partida nueva</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp" aria-label="Reglas">
+  <h2>Cómo se juega</h2>
+  <ul>
+    <li>Descubre el código de <span id="hPegs">5</span> colores en un máximo de <span id="hTries">12</span> intentos. El primero es la fila de abajo.</li>
+    <li>Toca un color para colocarlo. Toca una ficha ya puesta para quitarla.</li>
+    <li><i class="demo" style="background:#121015;box-shadow:0 0 0 1px #f6efe0"></i><b>Marca negra:</b> el color y la posición son correctos.</li>
+    <li><i class="demo" style="background:#fff"></i><b>Marca blanca:</b> el color está en el código, pero en otra posición.</li>
+    <li><b>Modo fácil:</b> cada marca aparece sobre la ficha a la que se refiere. Si pones un color más veces de las que está en el código, las de más se quedan sin marca.</li>
+    <li><b>Modo difícil:</b> las marcas salen a la derecha y su orden no indica a qué ficha se refiere cada una.</li>
+    <li>Con dos personas, quien esconde el código gana 1 punto por cada intento del otro, y 1 más si no lo descifra.</li>
+    <li>Con teclado: números para los colores, Retroceso para borrar e Intro para comprobar.</li>
+  </ul>
+  <div class="actions"><button type="button" class="primary" id="helpClose">Entendido</button></div>
+</dialog>
+</template>
+
+<script>
+Sala.registrar({
+  id: 'cromoclave',
+  titulo: 'Cromoclave',
+  tituloHTML: 'Cr<i style="display:inline-block;width:.54em;height:.54em;border-radius:50%;background:#e2344a"></i>m<i style="display:inline-block;width:.54em;height:.54em;border-radius:50%;background:#f7d21e"></i>clave',
+  descripcion: 'Descifra el código de colores. Fácil o difícil, solo o entre dos.',
+  icono: '<svg viewBox="0 0 44 44" width="50" height="50"><circle cx="12" cy="12" r="9.5" fill="#d3243a"/><circle cx="32" cy="12" r="9.5" fill="#f7d21e"/><circle cx="12" cy="32" r="9.5" fill="#2460d8"/><circle cx="32" cy="32" r="9.5" fill="#178f4e"/><g fill="#fff" opacity=".75"><circle cx="9" cy="9" r="2.4"/><circle cx="29" cy="9" r="2.4"/><circle cx="9" cy="29" r="2.4"/><circle cx="29" cy="29" r="2.4"/></g></svg>',
+  crear(root, sala) {
+    'use strict';
+    const COLORS=[['Rojo','#d3243a'],['Naranja','#ee7712'],['Amarillo','#f7d21e'],['Verde','#178f4e'],['Azul','#2460d8'],['Morado','#8a3fc4'],['Blanco','#f2eee4'],['Negro','#26232b']];
+    const LIGHT=[1,2,6];
+    const SETS={6:[0,2,3,4,6,7],7:[0,1,2,3,4,6,7],8:[0,1,2,3,4,5,6,7]};
+    const DEFAULTS={players:1,colors:8,pegs:5,tries:12,repeat:true,mode:'hard'};
+    const MODE={easy:'fácil',hard:'difícil'};
+    const $=id=>root.getElementById(id);
+    const app=root.querySelector('.app');
+    let S=null,ask=null,rowEls=[],secretEls=[],swatches=[];
+
+    /* ----- reglas ----- */
+    /* Difícil: nº de negras (color y sitio) y de blancas (color en otro sitio, sin contar dos veces) */
+    function evaluate(guess,secret){
+      let b=0,w=0;const g={},s={};
+      secret.forEach((v,i)=>{
+        if(guess[i]===v)b++;
+        else{g[guess[i]]=(g[guess[i]]||0)+1;s[v]=(s[v]||0)+1;}
+      });
+      for(const k in g)w+=Math.min(g[k],s[k]||0);
+      return {b,w};
+    }
+    /* Fácil: una marca por posición ('b' bien colocada, 'w' color en otro sitio, '' nada) */
+    function marks(guess,secret){
+      const left={};
+      const out=guess.map((v,i)=>{
+        if(v===secret[i])return 'b';
+        left[secret[i]]=(left[secret[i]]||0)+1;return '';
+      });
+      guess.forEach((v,i)=>{if(!out[i]&&left[v]>0){out[i]='w';left[v]--;}});
+      return out;
+    }
+    function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
+    function randomCode(cfg){
+      const pool=[...SETS[cfg.colors]];
+      return Array.from({length:cfg.pegs},()=>{
+        const i=rnd(pool.length),c=pool[i];
+        if(!cfg.repeat)pool.splice(i,1);
+        return c;
+      });
+    }
+    function possibleCodes({colors,pegs,repeat}){
+      let n=1;for(let i=0;i<pegs;i++)n*=repeat?colors:colors-i;
+      return n.toLocaleString('es-ES');
+    }
+    const blank=()=>Array(S.cfg.pegs).fill(null);
+    const plural=(n,one,many)=>n+' '+(n===1?one:many);
+    function newGame(cfg,keepScore){
+      const old=S||{};
+      S={cfg:{...cfg},rows:[],cur:Array(cfg.pegs).fill(null),sel:0,secret:null,
+         phase:cfg.players===2?'set':'play',won:false,points:0,
+         maker:keepScore?old.maker:0,score:keepScore?old.score:[0,0],
+         played:old.played||0,wins:old.wins||0,numbers:!!old.numbers};
+      if(S.phase==='play')S.secret=randomCode(cfg);
+    }
+
+    /* ----- dibujo ----- */
+    function el(tag,cls){const e=document.createElement(tag);if(cls)e.className=cls;return e;}
+    function pegEl(c,pop){
+      const p=el('span','peg'+(LIGHT.includes(c)?' light':'')+(pop?' pop':''));
+      p.style.setProperty('--c',COLORS[c][1]);
+      p.dataset.n=SETS[S.cfg.colors].indexOf(c)+1;
+      return p;
+    }
+    function holeEl(i){
+      const h=el('button','hole');h.type='button';
+      h.addEventListener('click',()=>tapHole(i));
+      return h;
+    }
+    function build(){
+      const {pegs,tries,colors}=S.cfg;
+      secretEls=Array.from({length:pegs},(_,i)=>holeEl(i));
+      $('secretHoles').replaceChildren(...secretEls);
+      rowEls=[];$('rows').replaceChildren();
+      for(let r=tries-1;r>=0;r--){
+        const row=el('div','line row');row.setAttribute('role','group');
+        const n=el('span','n');n.textContent=r+1;
+        const holes=el('div','holes'),keys=el('div','keys');
+        row.holes=Array.from({length:pegs},(_,i)=>holeEl(i));
+        row.keys=Array.from({length:pegs},(_,i)=>{const k=el('i','key');k.style.setProperty('--i',i);return k;});
+        holes.append(...row.holes);keys.append(...row.keys);
+        row.append(n,holes,keys);$('rows').append(row);rowEls[r]=row;
+      }
+      $('board').style.setProperty('--kc',Math.ceil(pegs/2));
+      swatches=SETS[colors].map((c,k)=>{
+        const b=el('button','swatch');b.type='button';b.color=c;
+        b.setAttribute('aria-label',COLORS[c][0]+' (tecla '+(k+1)+')');
+        b.title=COLORS[c][0];b.append(pegEl(c));
+        b.addEventListener('click',()=>place(c));
+        return b;
+      });
+      $('palette').replaceChildren(...swatches);
+      $('hPegs').textContent=pegs;$('hTries').textContent=tries;
+      app.classList.toggle('numbers',S.numbers);
+    }
+    function paint(hole,c,pop,label){
+      hole.replaceChildren(...(c===null?[]:[pegEl(c,pop)]));
+      hole.setAttribute('aria-label',label+': '+(c===null?'vacío':COLORS[c][0]));
+    }
+    function render(popAt,freshRow){
+      const {cfg,phase,rows,cur}=S;
+      $('board').classList.toggle('easy',cfg.mode==='easy');
+      $('mEasy').setAttribute('aria-pressed',cfg.mode==='easy');
+      $('mHard').setAttribute('aria-pressed',cfg.mode==='hard');
+      rowEls.forEach((row,r)=>{
+        const done=r<rows.length,active=phase==='play'&&r===rows.length;
+        const vals=done?rows[r].g:active?cur:blank();
+        row.classList.toggle('active',active);
+        row.classList.toggle('fresh',r===freshRow);
+        const m=done&&cfg.mode==='easy'?marks(rows[r].g,S.secret):null;
+        row.holes.forEach((h,i)=>{
+          const label='Intento '+(r+1)+', hueco '+(i+1);
+          paint(h,vals[i],active&&i===popAt,label);
+          h.classList.toggle('sel',active&&i===S.sel);
+          h.disabled=!active;
+          if(m&&m[i]){
+            const k=el('i','mark '+m[i]);k.style.setProperty('--i',i);h.append(k);
+            h.setAttribute('aria-label',h.getAttribute('aria-label')+', marca '+(m[i]==='b'?'negra':'blanca'));
+          }
+        });
+        row.keys.forEach((k,i)=>{
+          k.className='key'+(!done?'':i<rows[r].b?' b':i<rows[r].b+rows[r].w?' w':'');
+        });
+        row.setAttribute('aria-label',done?'Intento '+(r+1)+': '+plural(rows[r].b,'negra','negras')+', '+plural(rows[r].w,'blanca','blancas'):'Intento '+(r+1));
+      });
+
+      const setting=phase==='set',over=phase==='end';
+      $('vault').classList.toggle('open',setting||over);
+      secretEls.forEach((h,i)=>{
+        const c=setting?cur[i]:over?S.secret[i]:null;
+        paint(h,c,(setting&&i===popAt)||(over&&freshRow!==undefined),'Código, hueco '+(i+1));
+        h.classList.toggle('sel',setting&&i===S.sel);
+        h.disabled=!setting;
+      });
+
+      const two=cfg.players===2,n=rows.length;
+      const turn='Intento '+Math.min(n+1,cfg.tries)+' de '+cfg.tries;
+      sala.marcador(two
+        ?'J1 '+S.score[0]+' · J2 '+S.score[1]+(phase==='play'?' · '+turn:'')
+        :over?plural(n,'intento usado','intentos usados'):turn);
+
+      let msg;
+      if(setting){
+        msg='<strong>Jugador '+(S.maker+1)+', esconde tu código</strong><span>Que no mire la otra persona.</span>';
+      }else if(over){
+        const title=S.won?'¡Descifrado en '+plural(n,'intento','intentos')+'!':'Se acabaron los intentos';
+        const sub=two?'Jugador '+(S.maker+1)+' suma '+plural(S.points,'punto','puntos')+'.'
+          :(S.won?'':'Arriba tienes el código. ')+'Partidas ganadas: '+S.wins+' de '+S.played+'.';
+        msg='<strong>'+title+'</strong><span>'+sub+'</span>';
+      }else if(n===0){
+        msg='<span>'+(two?'Jugador '+(2-S.maker)+', te toca descifrar.':'Toca los colores para llenar la fila de abajo. Hay '+possibleCodes(cfg)+' códigos posibles.')+'</span>';
+      }else{
+        const last=rows[n-1];
+        msg='<span>Último intento: '+plural(last.b,'negra','negras')+' y '+plural(last.w,'blanca','blancas')+'.</span>'
+          +(n===cfg.tries-1?'<span><b>Te queda uno.</b></span>':'');
+      }
+      if(ask)msg='<span>Cambiar a modo '+MODE[ask]+' empieza una partida nueva.</span>';
+      $('msg').innerHTML=msg;
+
+      $('palette').hidden=over;$('btnClear').hidden=over;
+      swatches.forEach(b=>{b.disabled=setting&&!cfg.repeat&&cur.includes(b.color);});
+      $('btnClear').textContent=ask?'Cancelar':'Vaciar';
+      $('btnClear').disabled=!ask&&cur.every(v=>v===null);
+      $('btnGo').textContent=ask?'Empezar en '+MODE[ask]:setting?'Esconder código':over?(two?'Siguiente ronda (cambio de turno)':'Jugar otra vez'):'Comprobar';
+      $('btnGo').disabled=!ask&&!over&&cur.includes(null);
+    }
+    /* Tamaño de los huecos según el espacio libre, para ver el tablero entero */
+    function fit(){
+      const board=$('board'),{tries,pegs,mode}=S.cfg;
+      if(!board.clientHeight)return;
+      const byHeight=(board.clientHeight-32)/(tries+1.3)-4;
+      const byWidth=(board.clientWidth-16-20-(mode==='easy'?20:54)-12)/pegs-6;
+      app.style.setProperty('--d',Math.floor(Math.max(26,Math.min(46,byHeight,byWidth)))+'px');
+    }
+    function follow(){
+      const box=$('rows'),row=rowEls[S.phase==='end'?S.rows.length-1:S.rows.length];
+      if(!row)return;
+      const a=row.getBoundingClientRect(),b=box.getBoundingClientRect();
+      if(a.bottom>b.bottom)box.scrollTop+=a.bottom-b.bottom+2;
+      else if(a.top<b.top)box.scrollTop-=b.top-a.top+2;
+    }
+    function update(popAt,freshRow){render(popAt,freshRow);fit();follow();sala.guardar(S);}
+
+    /* ----- jugadas ----- */
+    function nextEmpty(from){
+      for(let k=1;k<=S.cfg.pegs;k++){const j=(from+k)%S.cfg.pegs;if(S.cur[j]===null)return j;}
+      return -1;
+    }
+    function place(c){
+      ask=null;
+      if(S.phase==='end'||S.sel<0){update();return;}
+      if(S.phase==='set'&&!S.cfg.repeat&&S.cur.includes(c))return;
+      const i=S.sel;S.cur[i]=c;S.sel=nextEmpty(i);
+      update(i);
+    }
+    function tapHole(i){
+      if(S.phase==='end')return;
+      ask=null;S.cur[i]=null;S.sel=i;update();
+    }
+    function erase(){
+      if(S.phase==='end')return;
+      for(let i=S.cfg.pegs-1;i>=0;i--)if(S.cur[i]!==null){tapHole(i);return;}
+    }
+    function go(){
+      if(ask){S.cfg.mode=ask;ask=null;newGame(S.cfg,true);build();update();return;}
+      if(S.phase==='end'){
+        if(S.cfg.players===2)S.maker=1-S.maker;
+        newGame(S.cfg,true);build();update();return;
+      }
+      if(S.cur.includes(null))return;
+      if(S.phase==='set'){
+        S.secret=[...S.cur];S.cur=blank();S.sel=0;S.phase='play';update();return;
+      }
+      const res=evaluate(S.cur,S.secret);
+      S.rows.push({g:[...S.cur],b:res.b,w:res.w});
+      S.cur=blank();S.sel=0;
+      const won=res.b===S.cfg.pegs;
+      if(won||S.rows.length===S.cfg.tries){
+        S.phase='end';S.won=won;S.sel=-1;
+        if(S.cfg.players===2){S.points=S.rows.length+(won?0:1);S.score[S.maker]+=S.points;}
+        else{S.played++;if(won)S.wins++;}
+      }
+      update(undefined,S.rows.length-1);
+    }
+    function pickMode(mode){
+      ask=null;
+      if(mode!==S.cfg.mode){
+        if(S.phase==='play'&&S.rows.length)ask=mode;   /* a media partida se pide confirmación */
+        else S.cfg.mode=mode;
+      }
+      update();
+    }
+
+    /* ----- botones ----- */
+    $('mEasy').addEventListener('click',()=>pickMode('easy'));
+    $('mHard').addEventListener('click',()=>pickMode('hard'));
+    $('btnGo').addEventListener('click',go);
+    $('btnClear').addEventListener('click',()=>{if(ask)ask=null;else{S.cur=blank();S.sel=0;}update();});
+    $('btnHelp').addEventListener('click',()=>$('dlgHelp').showModal());
+    $('helpClose').addEventListener('click',()=>$('dlgHelp').close());
+    $('btnCfg').addEventListener('click',()=>{
+      const c=S.cfg;
+      $('pl'+c.players).checked=$('co'+c.colors).checked=$('pg'+c.pegs).checked=$('tr'+c.tries).checked=true;
+      $('repeat').checked=c.repeat;$('numbers').checked=S.numbers;
+      $('dlgCfg').showModal();
+    });
+    $('cfgClose').addEventListener('click',()=>$('dlgCfg').close());
+    $('cfgStart').addEventListener('click',()=>{
+      const val=n=>+root.querySelector('input[name='+n+']:checked').value;
+      newGame({players:val('players'),colors:val('colors'),pegs:val('pegs'),tries:val('tries'),repeat:$('repeat').checked,mode:S.cfg.mode},false);
+      ask=null;
+      $('dlgCfg').close();build();update();
+    });
+    $('numbers').addEventListener('change',e=>{
+      S.numbers=e.target.checked;app.classList.toggle('numbers',S.numbers);sala.guardar(S);
+    });
+
+    /* ----- arranque ----- */
+    const saved=sala.cargar();
+    if(saved&&saved.cfg&&SETS[saved.cfg.colors]&&Array.isArray(saved.rows)&&Array.isArray(saved.cur))S=saved;
+    else newGame(DEFAULTS,false);
+    if(!MODE[S.cfg.mode])S.cfg.mode='hard';
+    build();update();
+    new ResizeObserver(()=>{fit();follow();}).observe($('board'));
+
+    return {
+      estado:()=>S,
+      mostrar(){update();},
+      ocultar(){ask=null;},
+      tecla(e){
+        if($('dlgCfg').open||$('dlgHelp').open)return;
+        const k=Number(e.key),t=e.composedPath()[0];
+        if(k>=1&&k<=S.cfg.colors){e.preventDefault();place(SETS[S.cfg.colors][k-1]);}
+        else if(e.key==='Backspace'){e.preventDefault();erase();}
+        else if(e.key==='Enter'&&S.phase!=='end'&&!S.cur.includes(null)&&!(t.closest&&t.closest('.controls,.actions,a'))){e.preventDefault();go();}
+      }
+    };
+  }
+});
+</script>
+
+<!-- ======================= PLANTILLA PARA UN JUEGO NUEVO =======================
+Copia lo que hay entre las dos líneas de puntos, pégalo justo antes de este
+comentario y cambia "mijuego" por el nombre del tuyo. Saldrá solo en el menú.
+
+...............................................................................
+<template id="t-mijuego">
+  <style>
+    .zona{height:100%;display:grid;place-content:center;justify-items:center;gap:12px}
+    button{padding:16px 40px;border:0;border-radius:12px;background:var(--brass);color:var(--brass-ink);font-weight:700}
+  </style>
+  <div class="zona">
+    <p>Pulsa para sumar</p>
+    <button type="button" id="boton">0</button>
+  </div>
+</template>
+<script>
+Sala.registrar({
+  id: 'mijuego',              // único, sin espacios ni acentos (no uses "inicio" ni "base")
+  titulo: 'Mi juego',
+  descripcion: 'Qué hay que hacer, en una frase.',
+  icono: '🎲',
+  // ancho: 440,              // anchura máxima en píxeles (opcional)
+  crear(root, sala) {         // root es el HTML propio de este juego
+    let puntos = sala.cargar()?.puntos ?? 0;
+    const boton = root.getElementById('boton');
+    const pintar = () => {
+      boton.textContent = puntos;
+      sala.marcador('Puntos: ' + puntos);   // texto de la barra superior
+      sala.guardar({ puntos });             // queda guardado en este navegador
+    };
+    boton.addEventListener('click', () => { puntos++; pintar(); });
+    pintar();
+    // Todo lo que se devuelve es opcional
+    return { estado: () => ({ puntos }), mostrar() {}, ocultar() {}, tecla(e) {} };
+  }
+});
+</script>
+...............................................................................
+-->
+</body>
+</html>
