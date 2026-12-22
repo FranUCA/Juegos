@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Juegos">
-<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil, difícil o tutorial, solo o entre dos personas, del tipo Mastermind o Toros y Vacas.">
+<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil o difícil, con un tutorial para cada modo, solo o entre dos personas, del tipo Mastermind o Toros y Vacas.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <!--
   SALA DE JUEGOS: un único archivo HTML para todos los juegos.
@@ -253,7 +253,7 @@ try {
 .dock{display:flex;flex-direction:column;gap:9px}
 #msg{margin:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--ink-soft);text-wrap:balance}
 #msg strong{color:var(--ink);font:800 20px/1.2 var(--display)}
-.tutorial #msg{min-height:96px}   /* ocupa el hueco de la paleta */
+.tutorial #msg{min-height:108px}   /* ocupa el hueco de la paleta */
 .tutorial #msg b{color:var(--ink)}
 .palette{display:flex;justify-content:center;gap:6px}
 .swatch{position:relative;flex:1;max-width:44px;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
@@ -266,6 +266,10 @@ try {
 .ghost:disabled{opacity:.4}
 .primary{flex:1;border:0;background:var(--brass);color:var(--brass-ink);box-shadow:0 3px 0 #8f6a1f}
 .primary:disabled{background:rgba(230,187,88,.2);color:rgba(246,239,224,.5);box-shadow:none}
+/* qué tutorial se ve */
+.actions .pick{display:flex;padding:2px;border:1px solid rgba(246,239,224,.3);border-radius:12px}
+.actions .pick button{border:0;border-radius:9px;background:none;padding:0 13px;font-weight:400}
+.actions .pick button[aria-pressed="true"]{background:rgba(246,239,224,.18);color:var(--brass);font-weight:700}
 
 /* ventanas */
 dialog{width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:18px;border:0;border-radius:18px;background:var(--felt);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(246,239,224,.18)}
@@ -315,6 +319,10 @@ dialog li{margin-bottom:8px}
     <p id="msg" role="status"></p>
     <div class="palette" id="palette"></div>
     <div class="actions">
+      <div class="pick" id="pick" role="group" aria-label="Tutorial del modo">
+        <button type="button" id="tEasy" aria-pressed="true">Fácil</button>
+        <button type="button" id="tHard" aria-pressed="false">Difícil</button>
+      </div>
       <button type="button" class="ghost" id="btnHint">Pista</button>
       <button type="button" class="ghost" id="btnClear">Vaciar</button>
       <button type="button" class="primary" id="btnGo">Comprobar</button>
@@ -360,7 +368,7 @@ dialog li{margin-bottom:8px}
     <li><b>Modo fácil:</b> cada marca aparece sobre la ficha a la que se refiere. Si pones un color más veces de las que está en el código, las de más se quedan sin marca.</li>
     <li><b>Modo difícil:</b> las marcas salen a la derecha y su orden no indica a qué ficha se refiere cada una.</li>
     <li><b>Pista</b> (modo difícil): pone las marcas sobre las fichas de tu última jugada, como en el modo fácil.</li>
-    <li><b>Tutorial:</b> el programa juega solo, jugada a jugada, y explica cada una. No tienes que hacer nada.</li>
+    <li><b>Tutorial:</b> el programa juega solo y explica cómo razonar. Hay uno del modo fácil y otro del difícil; se elige abajo.</li>
     <li>Con dos personas, quien esconde el código gana 1 punto por cada intento o pista del otro, y 1 más si no lo descifra.</li>
     <li>Con teclado: números para los colores, Retroceso para borrar, P para pedir una pista e Intro para comprobar.</li>
   </ul>
@@ -373,20 +381,22 @@ Sala.registrar({
   id: 'cromoclave',
   titulo: 'Cromoclave',
   tituloHTML: 'Cr<i style="display:inline-block;width:.54em;height:.54em;border-radius:50%;background:#e2344a"></i>m<i style="display:inline-block;width:.54em;height:.54em;border-radius:50%;background:#f7d21e"></i>clave',
-  descripcion: 'Descifra el código de colores. Fácil, difícil o tutorial.',
+  descripcion: 'Descifra el código de colores. Fácil o difícil, con tutorial.',
   icono: '<svg viewBox="0 0 44 44" width="50" height="50"><circle cx="12" cy="12" r="9.5" fill="#d3243a"/><circle cx="32" cy="12" r="9.5" fill="#f7d21e"/><circle cx="12" cy="32" r="9.5" fill="#2460d8"/><circle cx="32" cy="32" r="9.5" fill="#178f4e"/><g fill="#fff" opacity=".75"><circle cx="9" cy="9" r="2.4"/><circle cx="29" cy="9" r="2.4"/><circle cx="9" cy="29" r="2.4"/><circle cx="29" cy="29" r="2.4"/></g></svg>',
   crear(root, sala) {
     'use strict';
     const COLORS=[['Rojo','#d3243a'],['Naranja','#ee7712'],['Amarillo','#f7d21e'],['Verde','#178f4e'],['Azul','#2460d8'],['Morado','#8a3fc4'],['Blanco','#f2eee4'],['Negro','#26232b']];
     const LIGHT=[1,2,6];
     const SETS={6:[0,2,3,4,6,7],7:[0,1,2,3,4,6,7],8:[0,1,2,3,4,5,6,7]};
-    const DEFAULTS={players:1,colors:8,pegs:5,tries:12,repeat:true,mode:'hard'};
+    const DEFAULTS={players:1,colors:8,pegs:5,tries:12,repeat:true,mode:'hard',tutor:'easy'};
     const MODE={easy:'fácil',hard:'difícil',tutorial:'tutorial'};
     const $=id=>root.getElementById(id);
     const app=root.querySelector('.app');
     let S=null,ask=null,rowEls=[],secretEls=[],swatches=[];
     let timer=0,paused=false,pool=null,poolN=0,poolFor=null;   /* tutorial */
     const demo=()=>S.cfg.mode==='tutorial';
+    /* con qué marcas se juega: en el tutorial, las del modo que se está enseñando */
+    const face=()=>demo()?S.cfg.tutor:S.cfg.mode;
 
     /* ----- reglas ----- */
     /* Difícil: nº de negras (color y sitio) y de blancas (color en otro sitio, sin contar dos veces) */
@@ -479,7 +489,7 @@ Sala.registrar({
     function render(popAt,freshRow,told){
       const {cfg,phase,rows,cur}=S,tut=demo();
       app.classList.toggle('tutorial',tut);
-      $('board').classList.toggle('easy',cfg.mode!=='hard');
+      $('board').classList.toggle('easy',face()==='easy');
       $('mEasy').setAttribute('aria-pressed',cfg.mode==='easy');
       $('mHard').setAttribute('aria-pressed',cfg.mode==='hard');
       $('mDemo').setAttribute('aria-pressed',tut);
@@ -490,7 +500,7 @@ Sala.registrar({
         row.classList.toggle('fresh',r===freshRow);
         const eased=done&&cfg.mode==='hard'&&!!rows[r].hint;
         row.classList.toggle('eased',eased);
-        const m=done&&(cfg.mode!=='hard'||eased)?marks(rows[r].g,S.secret):null;
+        const m=done&&(face()==='easy'||eased)?marks(rows[r].g,S.secret):null;
         row.holes.forEach((h,i)=>{
           const label='Intento '+(r+1)+', hueco '+(i+1);
           paint(h,vals[i],active&&i===popAt,label);
@@ -548,21 +558,25 @@ Sala.registrar({
       $('msg').innerHTML=msg;
 
       $('palette').hidden=over||tut;$('btnClear').hidden=over||tut;
+      $('pick').hidden=!tut;
+      $('tEasy').setAttribute('aria-pressed',cfg.tutor==='easy');
+      $('tHard').setAttribute('aria-pressed',cfg.tutor==='hard');
       $('btnHint').hidden=cfg.mode!=='hard'||phase!=='play'||!!ask;
       $('btnHint').disabled=!n||!!rows[n-1].hint;
       swatches.forEach(b=>{b.disabled=setting&&!cfg.repeat&&cur.includes(b.color);});
       $('btnClear').textContent=ask?'Cancelar':'Vaciar';
       $('btnClear').disabled=!ask&&cur.every(v=>v===null);
-      $('btnGo').textContent=ask?'Empezar en '+MODE[ask]:tut?(over?'Otra demostración':paused?'Continuar':'Pausa')
+      $('btnGo').textContent=ask?'Empezar en '+MODE[ask]
+        :tut?(over?(cfg.tutor==='easy'?'Ver el modo difícil':'Otra demostración'):paused?'Continuar':'Pausa')
         :setting?'Esconder código':over?(two?'Siguiente ronda (cambio de turno)':'Jugar otra vez'):'Comprobar';
       $('btnGo').disabled=!ask&&!over&&!tut&&cur.includes(null);
     }
     /* Tamaño de los huecos según el espacio libre, para ver el tablero entero */
     function fit(){
-      const board=$('board'),{tries,pegs,mode}=S.cfg;
+      const board=$('board'),{tries,pegs}=S.cfg;
       if(!board.clientHeight)return;
       const byHeight=(board.clientHeight-32)/(tries+1.3)-4;
-      const byWidth=(board.clientWidth-16-20-(mode==='hard'?54:20)-12)/pegs-6;
+      const byWidth=(board.clientWidth-16-20-(face()==='hard'?54:20)-12)/pegs-6;
       app.style.setProperty('--d',Math.floor(Math.max(26,Math.min(46,byHeight,byWidth)))+'px');
     }
     function follow(){
@@ -597,7 +611,8 @@ Sala.registrar({
     function go(){
       if(ask){setMode(ask);return;}
       if(S.phase==='end'){
-        if(S.cfg.players===2&&!demo())S.maker=1-S.maker;
+        if(demo())S.cfg.tutor='hard';          /* tras el de fácil se ofrece el de difícil */
+        else if(S.cfg.players===2)S.maker=1-S.maker;
         restart();return;
       }
       if(S.cur.includes(null))return;
@@ -625,11 +640,16 @@ Sala.registrar({
     }
     function restart(){
       stop();paused=false;ask=null;
-      newGame(S.cfg,true);build();update();play(2200);
+      newGame(S.cfg,true);build();update();play(3500);
     }
     function setMode(mode){
       if(S.cfg.players===2&&S.phase==='end'&&!demo())S.maker=1-S.maker;   /* no perder el cambio de turno */
+      if(mode==='tutorial'&&!demo())S.cfg.tutor=S.cfg.mode;               /* el tutorial del modo en el que estabas */
       S.cfg.mode=mode;restart();
+    }
+    function pickTutor(tutor){
+      if(tutor===S.cfg.tutor&&S.phase!=='end')return;
+      S.cfg.tutor=tutor;restart();
     }
     function pickMode(mode){
       ask=null;
@@ -640,7 +660,7 @@ Sala.registrar({
     }
 
     /* ----- tutorial: juega el programa ----- */
-    /* Códigos que cumplen todas las marcas vistas hasta ahora */
+    /* Códigos que cumplen todas las marcas vistas. En difícil solo se conoce cuántas son */
     function candidates(){
       if(poolFor!==S||poolN>S.rows.length){
         let codes=[[]];
@@ -648,8 +668,11 @@ Sala.registrar({
         pool=codes;poolN=0;poolFor=S;
       }
       for(;poolN<S.rows.length;poolN++){
-        const g=S.rows[poolN].g,seen=String(marks(g,S.secret));
-        pool=pool.filter(c=>String(marks(g,c))===seen);
+        const {g,b,w}=S.rows[poolN];
+        if(face()==='easy'){
+          const seen=String(marks(g,S.secret));
+          pool=pool.filter(c=>String(marks(g,c))===seen);
+        }else pool=pool.filter(c=>{const r=evaluate(g,c);return r.b===b&&r.w===w;});
       }
       return pool;
     }
@@ -658,41 +681,97 @@ Sala.registrar({
         const left=[...SETS[S.cfg.colors]];
         return Array.from({length:S.cfg.pegs},()=>left.splice(rnd(left.length),1)[0]);
       }
-      const c=candidates();
-      return c[rnd(c.length)];
+      const c=candidates(),any=()=>c[rnd(c.length)];
+      if(face()==='easy'||c.length<3)return any();
+      /* Difícil: de 40 códigos posibles, el que mejor reparte los que quedan */
+      const sample=c.length>600?Array.from({length:600},any):c;
+      let best=null,score=Infinity;
+      for(let t=0;t<40;t++){
+        const g=any(),groups={};
+        sample.forEach(s=>{const r=evaluate(g,s),k=r.b*8+r.w;groups[k]=(groups[k]||0)+1;});
+        const q=Object.values(groups).reduce((sum,x)=>sum+x*x,0);
+        if(q<score){score=q;best=g;}
+      }
+      return best;
     }
+
+    /* Lo que va contando el tutorial */
+    const list=a=>a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:a[0];
+    const colorName=v=>COLORS[v][0].toLowerCase();
+    const remain=k=>'<span>'+(k===1?'Solo queda <b>1</b> código posible.':'Quedan <b>'+k.toLocaleString('es-ES')+'</b> códigos posibles.')+'</span>';
     function story(){
-      const n=S.rows.length;
-      if(S.phase==='end')return '<strong>'+(S.won?'¡Descifrado en '+plural(n,'jugada','jugadas')+'!':'Se acabaron los intentos')+'</strong><span>El truco: deja las negras en su sitio, mueve las blancas y cambia las que sobran.</span>';
-      if(S.plan)return '<span><b>Jugada '+(n+1)+'.</b> '+(n?'Pruebo una combinación que cumple todas las marcas anteriores.':'Empiezo con colores distintos, para ver cuáles están en el código.')+'</span>';
-      if(!n)return '<span><b>Tutorial:</b> yo pongo las fichas y te explico cada jugada.</span><span>Hay '+possibleCodes(S.cfg)+' códigos posibles.</span>';
-      const g=S.rows[n-1].g,m=marks(g,S.secret),left=candidates().length;
+      const n=S.rows.length,easy=face()==='easy';
+      if(S.phase==='end')return '<strong>'+(S.won?'¡Descifrado en '+plural(n,'jugada','jugadas')+'!':'Se acabaron los intentos')+'</strong><span>'
+        +(easy?'El truco: deja las negras, mueve las blancas y cambia las que sobran.'
+              :'El truco: cada jugada nueva tiene que poder explicar las marcas de todas las anteriores.')+'</span>';
+      if(S.plan)return '<span><b>Jugada '+(n+1)+'.</b> '+(!n?'Empiezo con colores distintos, para ver cuáles están en el código.'
+        :easy?advice():'Busco una combinación que habría dado las mismas marcas en las jugadas anteriores.')+'</span>';
+      if(!n)return '<span><b>Tutorial del modo '+MODE[face()]+'.</b> '
+        +(easy?'Cada marca sale sobre su ficha: negra, en su sitio; blanca, en otro; sin marca, sobra.'
+              :'Las marcas salen a la derecha y no dicen de qué ficha son: solo cuántas.')
+        +'</span><span>Hay '+possibleCodes(S.cfg)+' códigos posibles.</span>';
+      return easy?readEasy():readHard();
+    }
+    /* Fácil: qué hacer con las marcas de la última jugada */
+    function advice(){
+      const m=marks(S.rows[S.rows.length-1].g,S.secret),todo=[];
+      if(m.includes('b'))todo.push('dejo las negras donde están');
+      if(m.includes('w'))todo.push('muevo las blancas');
+      if(m.includes(''))todo.push('cambio las que sobran');
+      const text=list(todo);
+      return text[0].toUpperCase()+text.slice(1)+'.';
+    }
+    function readEasy(){
+      const g=S.rows[S.rows.length-1].g,m=marks(g,S.secret);
       const names=t=>{
         const count=new Map();
-        g.forEach((v,i)=>{if(m[i]===t){const k=COLORS[v][0].toLowerCase();count.set(k,(count.get(k)||0)+1);}});
+        g.forEach((v,i)=>{if(m[i]===t){const k=colorName(v);count.set(k,(count.get(k)||0)+1);}});
         return [...count].map(([k,x])=>x>1?k+' ×'+x:k);
       };
       const lines=[['b','En su sitio (negra)'],['w','En otro sitio (blanca)'],['','Sobran (sin marca)']].map(([t,label])=>{
         const a=names(t);
-        return a.length?'<span><b>'+label+':</b> '+(a.length>1?a.slice(0,-1).join(', ')+' y ':'')+a[a.length-1]+'.</span>':'';
+        return a.length?'<span><b>'+label+':</b> '+list(a)+'.</span>':'';
       });
-      return lines.join('')+'<span>'+(left===1?'Solo queda <b>1</b> código posible.':'Quedan <b>'+left.toLocaleString('es-ES')+'</b> códigos posibles.')+'</span>';
+      return lines.join('')+remain(candidates().length);
     }
+    /* Difícil: qué dicen los números y qué se deduce juntando todas las jugadas */
+    function readHard(){
+      const {b,w}=S.rows[S.rows.length-1],k=b+w,{pegs,colors}=S.cfg,codes=candidates();
+      const said=[b?plural(b,'negra','negras'):'',w?plural(w,'blanca','blancas'):''].filter(Boolean);
+      let out='<span><b>'+(k?list(said):'Sin marcas')+':</b> '
+        +(!k?'ninguno de esos colores está en el código.'
+          :k===pegs?'son las fichas del código; solo falta ordenarlas.'
+          :k+(k===1?' ficha está':' fichas están')+' en el código ('
+            +(!b?'ninguna en su sitio':b<k?b+' en su sitio':k===1?'y en su sitio':'todas en su sitio')
+            +'), pero no se sabe '+(k===1?'cuál.':'cuáles.'))+'</span>';
+      const gone=SETS[colors].filter(v=>!codes.some(c=>c.includes(v)));
+      if(gone.length)out+='<span><b>Descartados:</b> '+list(gone.map(colorName))+'.</span>';
+      if(codes.length>1){
+        const sure=[];
+        for(let i=0;i<pegs;i++){const v=codes[0][i];if(codes.every(c=>c[i]===v))sure.push(colorName(v)+' en la '+(i+1)+'ª');}
+        if(sure.length)out+='<span><b>Seguro:</b> '+list(sure)+'.</span>';
+      }
+      return out+remain(codes.length);
+    }
+
     function stop(){clearTimeout(timer);}
     function play(ms){stop();if(demo()&&S.phase==='play'&&!paused)timer=setTimeout(step,ms);}
     /* Un paso cada vez: pensar la jugada, poner una ficha o comprobar */
     function step(){
       if(document.hidden||$('dlgCfg').open||$('dlgHelp').open){play(600);return;}
-      if(!S.plan){S.plan=nextGuess();update();play(2000);return;}
+      const easy=face()==='easy';
+      if(!S.plan){S.plan=nextGuess();update();play(easy?2200:2800);return;}
       const i=S.cur.indexOf(null);
       if(i>=0){S.cur[i]=S.plan[i];S.sel=S.cur.indexOf(null);update(i);play(S.sel<0?900:420);return;}
-      S.plan=null;go();play(4800);
+      S.plan=null;go();play(easy?5000:6500);
     }
 
     /* ----- botones ----- */
     $('mEasy').addEventListener('click',()=>pickMode('easy'));
     $('mHard').addEventListener('click',()=>pickMode('hard'));
     $('mDemo').addEventListener('click',()=>pickMode('tutorial'));
+    $('tEasy').addEventListener('click',()=>pickTutor('easy'));
+    $('tHard').addEventListener('click',()=>pickTutor('hard'));
     $('btnGo').addEventListener('click',()=>{
       if(demo()&&S.phase==='play'){paused=!paused;if(paused)stop();else play(300);update();return;}
       go();
@@ -711,9 +790,9 @@ Sala.registrar({
     $('cfgClose').addEventListener('click',()=>$('dlgCfg').close());
     $('cfgStart').addEventListener('click',()=>{
       const val=n=>+root.querySelector('input[name='+n+']:checked').value;
-      newGame({players:val('players'),colors:val('colors'),pegs:val('pegs'),tries:val('tries'),repeat:$('repeat').checked,mode:S.cfg.mode},false);
+      newGame({players:val('players'),colors:val('colors'),pegs:val('pegs'),tries:val('tries'),repeat:$('repeat').checked,mode:S.cfg.mode,tutor:S.cfg.tutor},false);
       ask=null;paused=false;
-      $('dlgCfg').close();build();update();play(2200);
+      $('dlgCfg').close();build();update();play(3500);
     });
     $('numbers').addEventListener('change',e=>{
       S.numbers=e.target.checked;app.classList.toggle('numbers',S.numbers);sala.guardar(S);
@@ -724,12 +803,13 @@ Sala.registrar({
     if(saved&&saved.cfg&&SETS[saved.cfg.colors]&&Array.isArray(saved.rows)&&Array.isArray(saved.cur))S=saved;
     else newGame(DEFAULTS,false);
     if(!MODE[S.cfg.mode])S.cfg.mode='hard';
-    build();update();play(1500);
+    if(S.cfg.tutor!=='hard')S.cfg.tutor='easy';
+    build();update();play(S.rows.length?1500:3500);
     new ResizeObserver(()=>{fit();follow();}).observe($('board'));
 
     return {
       estado:()=>S,
-      mostrar(){update();play(1500);},
+      mostrar(){update();play(S.rows.length?1500:3500);},
       ocultar(){ask=null;stop();},
       tecla(e){
         if(demo()||$('dlgCfg').open||$('dlgHelp').open)return;
