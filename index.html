@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Juegos">
-<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil o difícil, solo o entre dos personas, del tipo Mastermind o Toros y Vacas.">
+<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil, difícil o tutorial, solo o entre dos personas, del tipo Mastermind o Toros y Vacas.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <!--
   SALA DE JUEGOS: un único archivo HTML para todos los juegos.
@@ -203,10 +203,10 @@ try {
 .app{--d:34px;--wood-hi:#d6ab72;--wood-lo:#b07f4a;height:100%;display:flex;flex-direction:column;gap:9px}
 .controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mode{display:flex;padding:2px;border:1px solid rgba(246,239,224,.3);border-radius:999px}
-.mode button{border:0;border-radius:999px;background:none;padding:4px 14px;font-size:13px}
+.mode button{border:0;border-radius:999px;background:none;padding:4px 10px;font-size:13px}
 .mode button[aria-pressed="true"]{background:var(--brass);color:var(--brass-ink);font-weight:700}
 .tools{display:flex;gap:6px}
-.tools button{background:transparent;border:1px solid rgba(246,239,224,.3);border-radius:999px;padding:5px 11px;font-size:13px}
+.tools button{background:transparent;border:1px solid rgba(246,239,224,.3);border-radius:999px;padding:5px 9px;font-size:13px}
 
 /* tablero */
 .board{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px;border-radius:18px;-webkit-user-select:none;user-select:none;
@@ -233,9 +233,7 @@ try {
   background:linear-gradient(180deg,#f8df95,#dba93f 55%,#b78323);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 0 rgba(90,55,0,.5);
   transition:transform .8s cubic-bezier(.65,0,.25,1)}
 .vault.open .lid{transform:translateX(105%)}
-.vault.hinted .lid{color:transparent}
-.vault .hole.hint{z-index:1;box-shadow:0 0 0 2px var(--brass-ink),0 0 0 3px #fff8de}
-.rows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+.rows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding-bottom:5px}
 .row{flex:1 0 auto;min-height:calc(var(--d) + 4px);padding:0 1px;border:1px solid transparent;border-radius:999px}
 .row.active{background:rgba(255,242,212,.42);border-color:#6d4310}
 .row.active .hole.sel{box-shadow:0 0 0 2px var(--ink),0 0 0 4px #4a2a0c,inset 0 2px 4px rgba(60,30,5,.6)}
@@ -249,12 +247,14 @@ try {
 .mark.w{background:radial-gradient(circle at 34% 28%,#fff 55%,#ded6c3);box-shadow:0 0 0 2px #1c1206,0 2px 3px 2px rgba(0,0,0,.5)}
 .board.easy .line{grid-template-columns:20px minmax(0,1fr) 20px}
 .board.easy .keys{display:none}
-.board.easy .rows{padding-bottom:5px}
+.row.eased .keys{visibility:hidden}   /* jugada con pista: las marcas van sobre las fichas */
 
 /* paleta y botones */
 .dock{display:flex;flex-direction:column;gap:9px}
 #msg{margin:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--ink-soft);text-wrap:balance}
 #msg strong{color:var(--ink);font:800 20px/1.2 var(--display)}
+.tutorial #msg{min-height:96px}   /* ocupa el hueco de la paleta */
+.tutorial #msg b{color:var(--ink)}
 .palette{display:flex;justify-content:center;gap:6px}
 .swatch{position:relative;flex:1;max-width:44px;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
 .swatch .peg{inset:0;transition:transform .08s}
@@ -291,6 +291,7 @@ dialog li{margin-bottom:8px}
     <div class="mode" role="group" aria-label="Modo de juego">
       <button type="button" id="mEasy" aria-pressed="false">Fácil</button>
       <button type="button" id="mHard" aria-pressed="true">Difícil</button>
+      <button type="button" id="mDemo" aria-pressed="false">Tutorial</button>
     </div>
     <div class="tools">
       <button type="button" id="btnHelp">Reglas</button>
@@ -358,7 +359,8 @@ dialog li{margin-bottom:8px}
     <li><i class="demo" style="background:#fff"></i><b>Marca blanca:</b> el color está en el código, pero en otra posición.</li>
     <li><b>Modo fácil:</b> cada marca aparece sobre la ficha a la que se refiere. Si pones un color más veces de las que está en el código, las de más se quedan sin marca.</li>
     <li><b>Modo difícil:</b> las marcas salen a la derecha y su orden no indica a qué ficha se refiere cada una.</li>
-    <li><b>Pista:</b> destapa una ficha del código, arriba y en su sitio. Siempre queda al menos una por descubrir.</li>
+    <li><b>Pista</b> (modo difícil): pone las marcas sobre las fichas de tu última jugada, como en el modo fácil.</li>
+    <li><b>Tutorial:</b> el programa juega solo, jugada a jugada, y explica cada una. No tienes que hacer nada.</li>
     <li>Con dos personas, quien esconde el código gana 1 punto por cada intento o pista del otro, y 1 más si no lo descifra.</li>
     <li>Con teclado: números para los colores, Retroceso para borrar, P para pedir una pista e Intro para comprobar.</li>
   </ul>
@@ -371,7 +373,7 @@ Sala.registrar({
   id: 'cromoclave',
   titulo: 'Cromoclave',
   tituloHTML: 'Cr<i style="display:inline-block;width:.54em;height:.54em;border-radius:50%;background:#e2344a"></i>m<i style="display:inline-block;width:.54em;height:.54em;border-radius:50%;background:#f7d21e"></i>clave',
-  descripcion: 'Descifra el código de colores. Fácil o difícil, solo o entre dos.',
+  descripcion: 'Descifra el código de colores. Fácil, difícil o tutorial.',
   icono: '<svg viewBox="0 0 44 44" width="50" height="50"><circle cx="12" cy="12" r="9.5" fill="#d3243a"/><circle cx="32" cy="12" r="9.5" fill="#f7d21e"/><circle cx="12" cy="32" r="9.5" fill="#2460d8"/><circle cx="32" cy="32" r="9.5" fill="#178f4e"/><g fill="#fff" opacity=".75"><circle cx="9" cy="9" r="2.4"/><circle cx="29" cy="9" r="2.4"/><circle cx="9" cy="29" r="2.4"/><circle cx="29" cy="29" r="2.4"/></g></svg>',
   crear(root, sala) {
     'use strict';
@@ -379,10 +381,12 @@ Sala.registrar({
     const LIGHT=[1,2,6];
     const SETS={6:[0,2,3,4,6,7],7:[0,1,2,3,4,6,7],8:[0,1,2,3,4,5,6,7]};
     const DEFAULTS={players:1,colors:8,pegs:5,tries:12,repeat:true,mode:'hard'};
-    const MODE={easy:'fácil',hard:'difícil'};
+    const MODE={easy:'fácil',hard:'difícil',tutorial:'tutorial'};
     const $=id=>root.getElementById(id);
     const app=root.querySelector('.app');
     let S=null,ask=null,rowEls=[],secretEls=[],swatches=[];
+    let timer=0,paused=false,pool=null,poolN=0,poolFor=null;   /* tutorial */
+    const demo=()=>S.cfg.mode==='tutorial';
 
     /* ----- reglas ----- */
     /* Difícil: nº de negras (color y sitio) y de blancas (color en otro sitio, sin contar dos veces) */
@@ -422,8 +426,8 @@ Sala.registrar({
     const plural=(n,one,many)=>n+' '+(n===1?one:many);
     function newGame(cfg,keepScore){
       const old=S||{};
-      S={cfg:{...cfg},rows:[],cur:Array(cfg.pegs).fill(null),sel:0,secret:null,hints:[],
-         phase:cfg.players===2?'set':'play',won:false,points:0,
+      S={cfg:{...cfg},rows:[],cur:Array(cfg.pegs).fill(null),sel:0,secret:null,plan:null,
+         phase:cfg.players===2&&cfg.mode!=='tutorial'?'set':'play',won:false,points:0,
          maker:keepScore?old.maker:0,score:keepScore?old.score:[0,0],
          played:old.played||0,wins:old.wins||0,numbers:!!old.numbers};
       if(S.phase==='play')S.secret=randomCode(cfg);
@@ -473,21 +477,25 @@ Sala.registrar({
       hole.setAttribute('aria-label',label+': '+(c===null?'vacío':COLORS[c][0]));
     }
     function render(popAt,freshRow,told){
-      const {cfg,phase,rows,cur}=S;
-      $('board').classList.toggle('easy',cfg.mode==='easy');
+      const {cfg,phase,rows,cur}=S,tut=demo();
+      app.classList.toggle('tutorial',tut);
+      $('board').classList.toggle('easy',cfg.mode!=='hard');
       $('mEasy').setAttribute('aria-pressed',cfg.mode==='easy');
       $('mHard').setAttribute('aria-pressed',cfg.mode==='hard');
+      $('mDemo').setAttribute('aria-pressed',tut);
       rowEls.forEach((row,r)=>{
         const done=r<rows.length,active=phase==='play'&&r===rows.length;
         const vals=done?rows[r].g:active?cur:blank();
         row.classList.toggle('active',active);
         row.classList.toggle('fresh',r===freshRow);
-        const m=done&&cfg.mode==='easy'?marks(rows[r].g,S.secret):null;
+        const eased=done&&cfg.mode==='hard'&&!!rows[r].hint;
+        row.classList.toggle('eased',eased);
+        const m=done&&(cfg.mode!=='hard'||eased)?marks(rows[r].g,S.secret):null;
         row.holes.forEach((h,i)=>{
           const label='Intento '+(r+1)+', hueco '+(i+1);
           paint(h,vals[i],active&&i===popAt,label);
           h.classList.toggle('sel',active&&i===S.sel);
-          h.disabled=!active;
+          h.disabled=!active||tut;
           if(m&&m[i]){
             const k=el('i','mark '+m[i]);k.style.setProperty('--i',i);h.append(k);
             h.setAttribute('aria-label',h.getAttribute('aria-label')+', marca '+(m[i]==='b'?'negra':'blanca'));
@@ -501,33 +509,34 @@ Sala.registrar({
 
       const setting=phase==='set',over=phase==='end';
       $('vault').classList.toggle('open',setting||over);
-      $('vault').classList.toggle('hinted',S.hints.length>0);
       secretEls.forEach((h,i)=>{
-        const hinted=S.hints.includes(i);   /* destapada por una pista */
-        const c=setting?cur[i]:over||hinted?S.secret[i]:null;
-        paint(h,c,(setting&&i===popAt)||(over&&freshRow!==undefined)||i===told,'Código, hueco '+(i+1));
-        h.classList.toggle('hint',hinted);
+        const c=setting?cur[i]:over?S.secret[i]:null;
+        paint(h,c,(setting&&i===popAt)||(over&&freshRow!==undefined),'Código, hueco '+(i+1));
         h.classList.toggle('sel',setting&&i===S.sel);
         h.disabled=!setting;
       });
 
       const two=cfg.players===2,n=rows.length;
       const turn='Intento '+Math.min(n+1,cfg.tries)+' de '+cfg.tries;
-      sala.marcador(two
+      sala.marcador(tut
+        ?(over?plural(n,'jugada','jugadas'):'Jugada '+Math.min(n+1,cfg.tries))
+        :two
         ?'J1 '+S.score[0]+' · J2 '+S.score[1]+(phase==='play'?' · '+turn:'')
         :over?plural(n,'intento usado','intentos usados'):turn);
 
       let msg;
-      if(setting){
+      if(tut){
+        msg=story();
+      }else if(setting){
         msg='<strong>Jugador '+(S.maker+1)+', esconde tu código</strong><span>Que no mire la otra persona.</span>';
       }else if(over){
         const title=S.won?'¡Descifrado en '+plural(n,'intento','intentos')+'!':'Se acabaron los intentos';
-        const used=S.hints.length;
+        const used=rows.filter(x=>x.hint).length;
         const sub=two?'Jugador '+(S.maker+1)+' suma '+plural(S.points,'punto','puntos')+(used?' ('+used+' por pistas)':'')+'.'
           :(S.won?'':'Arriba tienes el código. ')+(used?'Has usado '+plural(used,'pista','pistas')+'. ':'')+'Partidas ganadas: '+S.wins+' de '+S.played+'.';
         msg='<strong>'+title+'</strong><span>'+sub+'</span>';
-      }else if(told!==undefined){
-        msg='<span><b>Pista:</b> en la posición '+(told+1)+' va el color '+COLORS[S.secret[told]][0].toLowerCase()+'.</span>';
+      }else if(told){
+        msg='<span><b>Pista:</b> mira las marcas sobre las fichas de tu última jugada.</span><span>Negra: en su sitio. Blanca: en otro sitio.</span>';
       }else if(n===0){
         msg='<span>'+(two?'Jugador '+(2-S.maker)+', te toca descifrar.':'Toca los colores para llenar la fila de abajo. Hay '+possibleCodes(cfg)+' códigos posibles.')+'</span>';
       }else{
@@ -538,21 +547,22 @@ Sala.registrar({
       if(ask)msg='<span>Cambiar a modo '+MODE[ask]+' empieza una partida nueva.</span>';
       $('msg').innerHTML=msg;
 
-      $('palette').hidden=over;$('btnClear').hidden=over;
-      $('btnHint').hidden=phase!=='play'||!!ask;
-      $('btnHint').disabled=unknown().length<2;
+      $('palette').hidden=over||tut;$('btnClear').hidden=over||tut;
+      $('btnHint').hidden=cfg.mode!=='hard'||phase!=='play'||!!ask;
+      $('btnHint').disabled=!n||!!rows[n-1].hint;
       swatches.forEach(b=>{b.disabled=setting&&!cfg.repeat&&cur.includes(b.color);});
       $('btnClear').textContent=ask?'Cancelar':'Vaciar';
       $('btnClear').disabled=!ask&&cur.every(v=>v===null);
-      $('btnGo').textContent=ask?'Empezar en '+MODE[ask]:setting?'Esconder código':over?(two?'Siguiente ronda (cambio de turno)':'Jugar otra vez'):'Comprobar';
-      $('btnGo').disabled=!ask&&!over&&cur.includes(null);
+      $('btnGo').textContent=ask?'Empezar en '+MODE[ask]:tut?(over?'Otra demostración':paused?'Continuar':'Pausa')
+        :setting?'Esconder código':over?(two?'Siguiente ronda (cambio de turno)':'Jugar otra vez'):'Comprobar';
+      $('btnGo').disabled=!ask&&!over&&!tut&&cur.includes(null);
     }
     /* Tamaño de los huecos según el espacio libre, para ver el tablero entero */
     function fit(){
       const board=$('board'),{tries,pegs,mode}=S.cfg;
       if(!board.clientHeight)return;
       const byHeight=(board.clientHeight-32)/(tries+1.3)-4;
-      const byWidth=(board.clientWidth-16-20-(mode==='easy'?20:54)-12)/pegs-6;
+      const byWidth=(board.clientWidth-16-20-(mode==='hard'?54:20)-12)/pegs-6;
       app.style.setProperty('--d',Math.floor(Math.max(26,Math.min(46,byHeight,byWidth)))+'px');
     }
     function follow(){
@@ -585,10 +595,10 @@ Sala.registrar({
       for(let i=S.cfg.pegs-1;i>=0;i--)if(S.cur[i]!==null){tapHole(i);return;}
     }
     function go(){
-      if(ask){S.cfg.mode=ask;ask=null;newGame(S.cfg,true);build();update();return;}
+      if(ask){setMode(ask);return;}
       if(S.phase==='end'){
-        if(S.cfg.players===2)S.maker=1-S.maker;
-        newGame(S.cfg,true);build();update();return;
+        if(S.cfg.players===2&&!demo())S.maker=1-S.maker;
+        restart();return;
       }
       if(S.cur.includes(null))return;
       if(S.phase==='set'){
@@ -600,38 +610,94 @@ Sala.registrar({
       const won=res.b===S.cfg.pegs;
       if(won||S.rows.length===S.cfg.tries){
         S.phase='end';S.won=won;S.sel=-1;
-        if(S.cfg.players===2){S.points=S.rows.length+S.hints.length+(won?0:1);S.score[S.maker]+=S.points;}
+        if(demo()){/* el tutorial no puntúa */}
+        else if(S.cfg.players===2){S.points=S.rows.length+S.rows.filter(x=>x.hint).length+(won?0:1);S.score[S.maker]+=S.points;}
         else{S.played++;if(won)S.wins++;}
       }
       update(undefined,S.rows.length-1);
     }
-    /* Posiciones que aún no se saben: ni destapadas ni, en modo fácil, ya con marca negra */
-    function unknown(){
-      if(S.phase!=='play')return [];
-      return S.secret.map((v,i)=>i).filter(i=>!S.hints.includes(i)
-        &&!(S.cfg.mode==='easy'&&S.rows.some(r=>r.g[i]===S.secret[i])));
-    }
+    /* Pista: la última jugada pasa a modo fácil (marcas sobre sus fichas) */
     function hint(){
-      const left=unknown();
-      if(left.length<2)return;          /* siempre queda una por descubrir */
-      const i=left[rnd(left.length)];
-      ask=null;S.hints.push(i);
-      update(undefined,undefined,i);
+      const last=S.rows[S.rows.length-1];
+      if(S.phase!=='play'||S.cfg.mode!=='hard'||!last||last.hint)return;
+      ask=null;last.hint=true;
+      update(undefined,S.rows.length-1,true);
+    }
+    function restart(){
+      stop();paused=false;ask=null;
+      newGame(S.cfg,true);build();update();play(2200);
+    }
+    function setMode(mode){
+      if(S.cfg.players===2&&S.phase==='end'&&!demo())S.maker=1-S.maker;   /* no perder el cambio de turno */
+      S.cfg.mode=mode;restart();
     }
     function pickMode(mode){
       ask=null;
-      if(mode!==S.cfg.mode){
-        if(S.phase==='play'&&S.rows.length)ask=mode;   /* a media partida se pide confirmación */
-        else S.cfg.mode=mode;
+      if(mode===S.cfg.mode){update();return;}
+      if(!demo()&&S.phase==='play'&&S.rows.length){ask=mode;update();return;}   /* a media partida se pide confirmación */
+      if(demo()||mode==='tutorial'){setMode(mode);return;}                     /* el tutorial empieza siempre de cero */
+      S.cfg.mode=mode;update();
+    }
+
+    /* ----- tutorial: juega el programa ----- */
+    /* Códigos que cumplen todas las marcas vistas hasta ahora */
+    function candidates(){
+      if(poolFor!==S||poolN>S.rows.length){
+        let codes=[[]];
+        for(let i=0;i<S.cfg.pegs;i++)codes=codes.flatMap(c=>SETS[S.cfg.colors].filter(v=>S.cfg.repeat||!c.includes(v)).map(v=>[...c,v]));
+        pool=codes;poolN=0;poolFor=S;
       }
-      update();
+      for(;poolN<S.rows.length;poolN++){
+        const g=S.rows[poolN].g,seen=String(marks(g,S.secret));
+        pool=pool.filter(c=>String(marks(g,c))===seen);
+      }
+      return pool;
+    }
+    function nextGuess(){
+      if(!S.rows.length){                 /* primera jugada: todos los colores distintos */
+        const left=[...SETS[S.cfg.colors]];
+        return Array.from({length:S.cfg.pegs},()=>left.splice(rnd(left.length),1)[0]);
+      }
+      const c=candidates();
+      return c[rnd(c.length)];
+    }
+    function story(){
+      const n=S.rows.length;
+      if(S.phase==='end')return '<strong>'+(S.won?'¡Descifrado en '+plural(n,'jugada','jugadas')+'!':'Se acabaron los intentos')+'</strong><span>El truco: deja las negras en su sitio, mueve las blancas y cambia las que sobran.</span>';
+      if(S.plan)return '<span><b>Jugada '+(n+1)+'.</b> '+(n?'Pruebo una combinación que cumple todas las marcas anteriores.':'Empiezo con colores distintos, para ver cuáles están en el código.')+'</span>';
+      if(!n)return '<span><b>Tutorial:</b> yo pongo las fichas y te explico cada jugada.</span><span>Hay '+possibleCodes(S.cfg)+' códigos posibles.</span>';
+      const g=S.rows[n-1].g,m=marks(g,S.secret),left=candidates().length;
+      const names=t=>{
+        const count=new Map();
+        g.forEach((v,i)=>{if(m[i]===t){const k=COLORS[v][0].toLowerCase();count.set(k,(count.get(k)||0)+1);}});
+        return [...count].map(([k,x])=>x>1?k+' ×'+x:k);
+      };
+      const lines=[['b','En su sitio (negra)'],['w','En otro sitio (blanca)'],['','Sobran (sin marca)']].map(([t,label])=>{
+        const a=names(t);
+        return a.length?'<span><b>'+label+':</b> '+(a.length>1?a.slice(0,-1).join(', ')+' y ':'')+a[a.length-1]+'.</span>':'';
+      });
+      return lines.join('')+'<span>'+(left===1?'Solo queda <b>1</b> código posible.':'Quedan <b>'+left.toLocaleString('es-ES')+'</b> códigos posibles.')+'</span>';
+    }
+    function stop(){clearTimeout(timer);}
+    function play(ms){stop();if(demo()&&S.phase==='play'&&!paused)timer=setTimeout(step,ms);}
+    /* Un paso cada vez: pensar la jugada, poner una ficha o comprobar */
+    function step(){
+      if(document.hidden||$('dlgCfg').open||$('dlgHelp').open){play(600);return;}
+      if(!S.plan){S.plan=nextGuess();update();play(2000);return;}
+      const i=S.cur.indexOf(null);
+      if(i>=0){S.cur[i]=S.plan[i];S.sel=S.cur.indexOf(null);update(i);play(S.sel<0?900:420);return;}
+      S.plan=null;go();play(4800);
     }
 
     /* ----- botones ----- */
     $('mEasy').addEventListener('click',()=>pickMode('easy'));
     $('mHard').addEventListener('click',()=>pickMode('hard'));
-    $('btnGo').addEventListener('click',go);
-    /* tras tocarlo se suelta el foco, para que Intro compruebe y no pida otra pista */
+    $('mDemo').addEventListener('click',()=>pickMode('tutorial'));
+    $('btnGo').addEventListener('click',()=>{
+      if(demo()&&S.phase==='play'){paused=!paused;if(paused)stop();else play(300);update();return;}
+      go();
+    });
+    /* tras tocarlo se suelta el foco, para que Intro siga comprobando */
     $('btnHint').addEventListener('click',e=>{if(e.detail)e.currentTarget.blur();hint();});
     $('btnClear').addEventListener('click',()=>{if(ask)ask=null;else{S.cur=blank();S.sel=0;}update();});
     $('btnHelp').addEventListener('click',()=>$('dlgHelp').showModal());
@@ -646,8 +712,8 @@ Sala.registrar({
     $('cfgStart').addEventListener('click',()=>{
       const val=n=>+root.querySelector('input[name='+n+']:checked').value;
       newGame({players:val('players'),colors:val('colors'),pegs:val('pegs'),tries:val('tries'),repeat:$('repeat').checked,mode:S.cfg.mode},false);
-      ask=null;
-      $('dlgCfg').close();build();update();
+      ask=null;paused=false;
+      $('dlgCfg').close();build();update();play(2200);
     });
     $('numbers').addEventListener('change',e=>{
       S.numbers=e.target.checked;app.classList.toggle('numbers',S.numbers);sala.guardar(S);
@@ -658,16 +724,15 @@ Sala.registrar({
     if(saved&&saved.cfg&&SETS[saved.cfg.colors]&&Array.isArray(saved.rows)&&Array.isArray(saved.cur))S=saved;
     else newGame(DEFAULTS,false);
     if(!MODE[S.cfg.mode])S.cfg.mode='hard';
-    if(!Array.isArray(S.hints))S.hints=[];   /* partidas guardadas antes de las pistas */
-    build();update();
+    build();update();play(1500);
     new ResizeObserver(()=>{fit();follow();}).observe($('board'));
 
     return {
       estado:()=>S,
-      mostrar(){update();},
-      ocultar(){ask=null;},
+      mostrar(){update();play(1500);},
+      ocultar(){ask=null;stop();},
       tecla(e){
-        if($('dlgCfg').open||$('dlgHelp').open)return;
+        if(demo()||$('dlgCfg').open||$('dlgHelp').open)return;
         const k=Number(e.key),t=e.composedPath()[0];
         if(k>=1&&k<=S.cfg.colors){e.preventDefault();place(SETS[S.cfg.colors][k-1]);}
         else if(e.key==='Backspace'){e.preventDefault();erase();}
