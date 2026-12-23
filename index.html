@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Juegos">
-<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil o difícil, con un tutorial para cada modo, solo o entre dos personas, del tipo Mastermind o Toros y Vacas.">
+<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil o difícil, con un tutorial para cada modo, solo o entre dos personas, del tipo Mastermind o Toros y Vacas. También Kalaha, el juego de sembrar y capturar semillas de la familia Mancala, contra la máquina o entre dos personas, con tutorial.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <!--
   SALA DE JUEGOS: un único archivo HTML para todos los juegos.
@@ -86,6 +86,59 @@ button{-webkit-appearance:none;appearance:none;font:inherit;color:inherit;cursor
 button:disabled{cursor:default}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* La misma apariencia para todos los juegos: controles, tablero de madera, botones y ventanas */
+.app{--wood-hi:#d6ab72;--wood-lo:#b07f4a;height:100%;display:flex;flex-direction:column;gap:9px}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mode{display:flex;padding:2px;border:1px solid rgba(246,239,224,.3);border-radius:999px}
+.mode button{border:0;border-radius:999px;background:none;padding:4px 10px;font-size:13px}
+.mode button[aria-pressed="true"]{background:var(--brass);color:var(--brass-ink);font-weight:700}
+.tools{display:flex;gap:6px}
+.tools button{background:transparent;border:1px solid rgba(246,239,224,.3);border-radius:999px;padding:5px 9px;font-size:13px}
+
+/* tablero */
+.board{flex:1;min-height:0;padding:8px;border-radius:18px;-webkit-user-select:none;user-select:none;
+  background:repeating-linear-gradient(91deg,rgba(84,45,10,.09) 0 1px,transparent 1px 7px,rgba(255,232,190,.11) 7px 9px,transparent 9px 19px,rgba(84,45,10,.06) 19px 22px,transparent 22px 31px),linear-gradient(180deg,var(--wood-hi),var(--wood-lo));
+  box-shadow:inset 0 1px 0 rgba(255,238,205,.6),inset 0 -3px 0 rgba(75,40,10,.45),0 12px 26px rgba(0,0,0,.4)}
+
+.pop{animation:pop .24s ease-out both}
+@keyframes pop{from{transform:scale(1.4);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* mensaje y botones */
+.dock{display:flex;flex-direction:column;gap:9px}
+#msg{margin:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--ink-soft);text-wrap:balance}
+#msg strong{color:var(--ink);font:800 20px/1.2 var(--display)}
+.tutorial #msg{min-height:108px}   /* ocupa el hueco de la paleta */
+.tutorial #msg b{color:var(--ink)}
+.actions{display:flex;gap:8px}
+.actions button{border-radius:12px;padding:12px;font-weight:700}
+.ghost{min-width:80px;background:transparent;border:1px solid rgba(246,239,224,.3)}
+.ghost:disabled{opacity:.4}
+.primary{flex:1;border:0;background:var(--brass);color:var(--brass-ink);box-shadow:0 3px 0 #8f6a1f}
+.primary:disabled{background:rgba(230,187,88,.2);color:rgba(246,239,224,.5);box-shadow:none}
+/* qué tutorial se ve */
+.actions .pick{display:flex;padding:2px;border:1px solid rgba(246,239,224,.3);border-radius:12px}
+.actions .pick button{border:0;border-radius:9px;background:none;padding:0 13px;font-weight:400}
+.actions .pick button[aria-pressed="true"]{background:rgba(246,239,224,.18);color:var(--brass);font-weight:700}
+
+/* ventanas */
+dialog{width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:18px;border:0;border-radius:18px;background:var(--felt);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(246,239,224,.18)}
+dialog::backdrop{background:rgba(3,16,15,.72)}
+h2{margin:0 0 12px;font:800 22px/1.1 var(--display)}
+fieldset{margin:0 0 11px;padding:0;border:0;min-width:0}
+legend{padding:0;margin-bottom:5px;font-size:13px;font-weight:700;color:var(--ink-soft)}
+.seg{display:flex;gap:6px}
+.seg label{position:relative;flex:1;padding:8px 4px;text-align:center;border:1px solid rgba(246,239,224,.28);border-radius:10px;cursor:pointer}
+.seg label:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--brass);border-color:var(--brass);color:var(--brass-ink);font-weight:700}
+.check{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.check input{flex:none;width:19px;height:19px;accent-color:var(--brass)}
+dialog .actions{margin-top:14px}
+dialog ul{margin:0;padding-left:18px}
+dialog li{margin-bottom:8px}
+.demo{display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:50%;vertical-align:-1px}
+@media (max-width:340px){.mode button{padding:4px 7px;font-size:12.5px}.tools button{padding:5px 7px;font-size:12.5px}}   /* móviles muy estrechos */
 </style>
 </template>
 
@@ -200,18 +253,10 @@ try {
 <!-- ============================ JUEGO: CROMOCLAVE ============================ -->
 <template id="t-cromoclave">
 <style>
-.app{--d:34px;--wood-hi:#d6ab72;--wood-lo:#b07f4a;height:100%;display:flex;flex-direction:column;gap:9px}
-.controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.mode{display:flex;padding:2px;border:1px solid rgba(246,239,224,.3);border-radius:999px}
-.mode button{border:0;border-radius:999px;background:none;padding:4px 10px;font-size:13px}
-.mode button[aria-pressed="true"]{background:var(--brass);color:var(--brass-ink);font-weight:700}
-.tools{display:flex;gap:6px}
-.tools button{background:transparent;border:1px solid rgba(246,239,224,.3);border-radius:999px;padding:5px 9px;font-size:13px}
+.app{--d:34px}
 
 /* tablero */
-.board{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px;border-radius:18px;-webkit-user-select:none;user-select:none;
-  background:repeating-linear-gradient(91deg,rgba(84,45,10,.09) 0 1px,transparent 1px 7px,rgba(255,232,190,.11) 7px 9px,transparent 9px 19px,rgba(84,45,10,.06) 19px 22px,transparent 22px 31px),linear-gradient(180deg,var(--wood-hi),var(--wood-lo));
-  box-shadow:inset 0 1px 0 rgba(255,238,205,.6),inset 0 -3px 0 rgba(75,40,10,.45),0 12px 26px rgba(0,0,0,.4)}
+.board{display:flex;flex-direction:column}
 .line{display:grid;grid-template-columns:20px minmax(0,1fr) 54px;align-items:center;column-gap:5px}
 .n{font-size:12px;font-weight:700;color:#3f2408;text-align:right;font-variant-numeric:tabular-nums}
 .holes{display:flex;justify-content:space-evenly;align-items:center}
@@ -224,8 +269,6 @@ try {
   box-shadow:0 2px 4px rgba(35,14,0,.6),inset 0 0 0 1px rgba(255,255,255,.2)}
 .peg.light{color:#1c1408;text-shadow:none}
 .numbers .peg::after{content:attr(data-n)}
-.pop{animation:pop .24s ease-out both}
-@keyframes pop{from{transform:scale(1.4);opacity:0}to{transform:scale(1);opacity:1}}
 .secret{padding:0 2px 7px;margin-bottom:3px;border-bottom:2px solid rgba(92,52,14,.45);box-shadow:0 1px 0 rgba(255,236,200,.45)}
 .vault{position:relative;overflow:hidden;border-radius:999px;padding:3px 0}
 .vault .hole.sel{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px #4a2a0c}
@@ -251,44 +294,12 @@ try {
 .row.eased .keys{visibility:hidden}   /* jugada con pista: las marcas van sobre las fichas */
 
 /* paleta y botones */
-.dock{display:flex;flex-direction:column;gap:9px}
-#msg{margin:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--ink-soft);text-wrap:balance}
-#msg strong{color:var(--ink);font:800 20px/1.2 var(--display)}
-.tutorial #msg{min-height:108px}   /* ocupa el hueco de la paleta */
-.tutorial #msg b{color:var(--ink)}
 .palette{display:flex;justify-content:center;gap:6px}
 .swatch{position:relative;flex:1;max-width:44px;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
 .swatch .peg{inset:0;transition:transform .08s}
 .swatch:active .peg{transform:scale(.88)}
 .swatch:disabled{opacity:.25}
-.actions{display:flex;gap:8px}
-.actions button{border-radius:12px;padding:12px;font-weight:700}
-.ghost{min-width:80px;background:transparent;border:1px solid rgba(246,239,224,.3)}
-.ghost:disabled{opacity:.4}
-.primary{flex:1;border:0;background:var(--brass);color:var(--brass-ink);box-shadow:0 3px 0 #8f6a1f}
-.primary:disabled{background:rgba(230,187,88,.2);color:rgba(246,239,224,.5);box-shadow:none}
-/* qué tutorial se ve */
-.actions .pick{display:flex;padding:2px;border:1px solid rgba(246,239,224,.3);border-radius:12px}
-.actions .pick button{border:0;border-radius:9px;background:none;padding:0 13px;font-weight:400}
-.actions .pick button[aria-pressed="true"]{background:rgba(246,239,224,.18);color:var(--brass);font-weight:700}
 
-/* ventanas */
-dialog{width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:18px;border:0;border-radius:18px;background:var(--felt);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(246,239,224,.18)}
-dialog::backdrop{background:rgba(3,16,15,.72)}
-h2{margin:0 0 12px;font:800 22px/1.1 var(--display)}
-fieldset{margin:0 0 11px;padding:0;border:0;min-width:0}
-legend{padding:0;margin-bottom:5px;font-size:13px;font-weight:700;color:var(--ink-soft)}
-.seg{display:flex;gap:6px}
-.seg label{position:relative;flex:1;padding:8px 4px;text-align:center;border:1px solid rgba(246,239,224,.28);border-radius:10px;cursor:pointer}
-.seg label:focus-within{outline:2px solid var(--ink);outline-offset:2px}
-.seg input{position:absolute;opacity:0;pointer-events:none}
-.seg label:has(input:checked){background:var(--brass);border-color:var(--brass);color:var(--brass-ink);font-weight:700}
-.check{display:flex;align-items:center;gap:10px;margin:0 0 10px}
-.check input{flex:none;width:19px;height:19px;accent-color:var(--brass)}
-dialog .actions{margin-top:14px}
-dialog ul{margin:0;padding-left:18px}
-dialog li{margin-bottom:8px}
-.demo{display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:50%;vertical-align:-1px}
 </style>
 
 <div class="app">
@@ -885,9 +896,622 @@ Sala.registrar({
 });
 </script>
 
+<!-- ============================ JUEGO: KALAHA ============================ -->
+<template id="t-kalaha">
+<style>
+.app{--d:58px;--bead:11px}
+#msg{min-height:104px}
+/* tablero: tus casillas, las dos kalahas en el centro y las casillas del rival */
+.board{position:relative;display:grid;grid-template-columns:12px var(--d) minmax(0,1fr) var(--d) 12px;grid-template-rows:repeat(6,var(--d));align-content:space-evenly;column-gap:7px}
+.turn{grid-row:1/7;margin:-5px -5px;border:1px solid #6d4310;border-radius:999px;background:rgba(255,242,212,.42)}
+.turn.p0{grid-column:2}
+.turn.p1{grid-column:4}
+.num{align-self:center;text-align:center;font-size:12px;font-weight:700;color:#3f2408}
+.pit,.store{position:relative;padding:0;border:0;background:#aa7843;box-shadow:inset 0 3px 6px rgba(60,30,5,.65),0 1px 0 rgba(255,236,200,.55)}
+.pit{width:var(--d);height:var(--d);border-radius:50%}
+.pit.play{box-shadow:0 0 0 2px var(--ink),0 0 0 4px #4a2a0c,inset 0 3px 6px rgba(60,30,5,.65)}
+.pit.pick{box-shadow:0 0 0 4px #fff8de,0 0 0 6px #4a2a0c,inset 0 3px 6px rgba(60,30,5,.65)}
+.flash{animation:flash .32s ease-in-out 2}
+@keyframes flash{50%{filter:brightness(1.6)}}
+.store{grid-column:3;justify-self:center;width:min(100%,calc(var(--d)*1.3));margin:2px 0;border-radius:999px}
+.store.p1{grid-row:1/4}
+.store.p0{grid-row:4/7}
+.beads{position:absolute;inset:0;pointer-events:none}
+.bead{position:absolute;width:var(--bead);height:var(--bead);margin:calc(var(--bead)/-2) 0 0 calc(var(--bead)/-2);border-radius:50%;
+  background:radial-gradient(circle at 34% 27%,rgba(255,255,255,.85) 0 5%,rgba(255,255,255,.22) 20%,transparent 40%),radial-gradient(circle at 45% 38%,#d3243a 48%,#7b1522 100%),#d3243a;
+  box-shadow:0 1px 3px rgba(35,14,0,.65);transition:left .15s,top .15s}
+.count{position:absolute;bottom:-4px;z-index:2;min-width:19px;padding:0 4px;border-radius:999px;background:#3f2408;color:#f6efe0;font:700 11px/17px var(--body);text-align:center}
+.p0 .count{right:-6px}
+.p1 .count{left:-6px}
+.app:not(.numbers) .pit .count{display:none}
+.tag{position:absolute;top:50%;transform:translateY(-50%);z-index:3;min-width:22px;padding:0 5px;border-radius:999px;font:700 12px/19px var(--body);text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.5);pointer-events:none}
+.p0 .tag{left:calc(100% - 10px)}
+.p1 .tag{right:calc(100% - 10px)}
+.tag.extra{background:var(--brass);color:var(--brass-ink);font-size:14px}
+.tag.take{background:#121015;color:#f6efe0;box-shadow:0 0 0 1.5px #f6efe0,0 1px 3px rgba(0,0,0,.5)}
+.tag.sum{background:#f6efe0;color:#2b1607}
+.who,.total{position:absolute;left:0;right:0;text-align:center;color:#2b1607}
+.who{font:700 10px/14px var(--body);letter-spacing:.08em;text-transform:uppercase}
+.total{font:800 26px/1 var(--display)}
+.store.p1 .who,.store.p0 .total{top:9px}
+.store.p0 .who,.store.p1 .total{bottom:9px}
+.hand{position:absolute;left:0;top:0;z-index:5;width:30px;height:30px;margin:-15px 0 0 -15px;display:grid;place-items:center;border-radius:50%;
+  background:#f6efe0;color:#2b1607;font:700 14px var(--body);box-shadow:0 0 0 2px #4a2a0c,0 4px 9px rgba(0,0,0,.55);pointer-events:none;transition:transform .14s ease}
+.wide{flex:1}
+.key{display:inline-block;min-width:22px;padding:0 5px;border-radius:999px;font:700 12px/18px var(--body);text-align:center}
+.key.extra{background:var(--brass);color:var(--brass-ink)}
+.key.take{background:#121015;color:#f6efe0;box-shadow:0 0 0 1px #f6efe0}
+@media (max-height:540px){.app{overflow-y:auto}.board{flex:none;height:300px}}   /* móvil apaisado */
+</style>
+
+<div class="app">
+  <div class="controls">
+    <div class="mode" role="group" aria-label="Modo de juego">
+      <button type="button" id="mEasy" aria-pressed="true">Fácil</button>
+      <button type="button" id="mHard" aria-pressed="false">Difícil</button>
+      <button type="button" id="mDemo" aria-pressed="false">Tutorial</button>
+    </div>
+    <div class="tools">
+      <button type="button" id="btnHelp">Reglas</button>
+      <button type="button" id="btnCfg">Ajustes</button>
+    </div>
+  </div>
+
+  <div class="board" id="board">
+    <div class="turn p0" id="turn"></div>
+    <div class="hand" id="hand" hidden></div>
+  </div>
+
+  <div class="dock">
+    <p id="msg" role="status"></p>
+    <div class="actions">
+      <div class="pick" id="pick" role="group" aria-label="Tutorial del modo">
+        <button type="button" id="tEasy" aria-pressed="true">Fácil</button>
+        <button type="button" id="tHard" aria-pressed="false">Difícil</button>
+      </div>
+      <button type="button" class="ghost wide" id="btnHint">Pista</button>
+      <button type="button" class="ghost" id="btnClear">Cancelar</button>
+      <button type="button" class="primary" id="btnGo">Nueva partida</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgCfg" aria-label="Ajustes">
+  <h2>Ajustes</h2>
+  <fieldset><legend>Jugadores</legend><div class="seg">
+    <label><input type="radio" name="players" id="pl1" value="1">Contra la máquina</label>
+    <label><input type="radio" name="players" id="pl2" value="2">Dos personas</label>
+  </div></fieldset>
+  <fieldset><legend>Semillas por casilla</legend><div class="seg">
+    <label><input type="radio" name="seeds" id="se3" value="3">3</label>
+    <label><input type="radio" name="seeds" id="se4" value="4">4</label>
+    <label><input type="radio" name="seeds" id="se5" value="5">5</label>
+    <label><input type="radio" name="seeds" id="se6" value="6">6</label>
+  </div></fieldset>
+  <fieldset><legend>Empieza</legend><div class="seg">
+    <label><input type="radio" name="first" id="fi0" value="0">Tú (J1)</label>
+    <label><input type="radio" name="first" id="fi1" value="1">El rival (J2)</label>
+  </div></fieldset>
+  <fieldset><legend>Al terminar, las semillas que quedan son para</legend><div class="seg">
+    <label><input type="radio" name="sweep" id="sw0" value="0">Su dueño</label>
+    <label><input type="radio" name="sweep" id="sw1" value="1">Quien se vació</label>
+  </div></fieldset>
+  <label class="check"><input type="checkbox" id="numbers">Mostrar cuántas semillas hay en cada casilla</label>
+  <div class="actions">
+    <button type="button" class="ghost" id="cfgClose">Cerrar</button>
+    <button type="button" class="primary" id="cfgStart">Empezar partida nueva</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp" aria-label="Reglas">
+  <h2>Cómo se juega</h2>
+  <ul>
+    <li>Tus casillas son la columna izquierda y tu kalaha, la de abajo. Gana quien acaba con más semillas en su kalaha.</li>
+    <li>En tu turno toca una de tus casillas. Sus semillas se reparten de una en una, en sentido contrario a las agujas del reloj: por tus casillas, tu kalaha y las del rival, pero nunca en la kalaha del rival.</li>
+    <li><b>Turno extra:</b> si la última cae en tu kalaha, juegas otra vez.</li>
+    <li><b>Captura:</b> si la última cae en una casilla tuya vacía y enfrente hay semillas, te llevas esa y las de enfrente.</li>
+    <li>La partida acaba cuando un jugador se queda sin semillas en sus casillas. Las que quedan van a la kalaha de su dueño (en Ajustes puedes dárselas a quien se vació: mira el reglamento de tu caja).</li>
+    <li><b>Modo fácil:</b> la máquina falla a menudo y tus casillas avisan: <span class="key extra">↻</span> turno extra, <span class="key take">+5</span> semillas que capturas.</li>
+    <li><b>Modo difícil:</b> la máquina calcula cuatro siembras por delante y no hay avisos. <b>Pista</b> los muestra en ese turno.</li>
+    <li><b>Tutorial:</b> el programa juega por ti y explica cada jugada. El de fácil usa tres reglas; el de difícil compara el saldo de cada casilla. Puedes aplicar los dos a mano.</li>
+    <li>Cada casilla lleva un número: la 1 es la pegada a la kalaha. Con teclado: del 1 al 6 para jugarla y P para pedir una pista.</li>
+  </ul>
+  <div class="actions"><button type="button" class="primary" id="helpClose">Entendido</button></div>
+</dialog>
+</template>
+
+<script>
+Sala.registrar({
+  id: 'kalaha',
+  titulo: 'Kalaha',
+  tituloHTML: 'Kalaha<i style="display:inline-block;width:.4em;height:.4em;margin-left:.14em;border-radius:50%;background:#e2344a"></i>',
+  descripcion: 'Siembra y captura semillas. Fácil o difícil, con tutorial.',
+  icono: '<svg viewBox="0 0 44 44" width="52" height="52"><g fill="#6f4620"><circle cx="9" cy="8" r="6.5"/><circle cx="9" cy="22" r="6.5"/><circle cx="9" cy="36" r="6.5"/><circle cx="35" cy="8" r="6.5"/><circle cx="35" cy="22" r="6.5"/><circle cx="35" cy="36" r="6.5"/><rect x="17.5" y="2" width="9" height="18.5" rx="4.5"/><rect x="17.5" y="23.5" width="9" height="18.5" rx="4.5"/></g><g fill="#e2344a"><circle cx="7" cy="7" r="2.3"/><circle cx="11.5" cy="9.5" r="2.3"/><circle cx="9" cy="22" r="2.3"/><circle cx="7" cy="37" r="2.3"/><circle cx="11.5" cy="35" r="2.3"/><circle cx="35" cy="6" r="2.3"/><circle cx="33" cy="10" r="2.3"/><circle cx="37.5" cy="10" r="2.3"/><circle cx="33" cy="23" r="2.3"/><circle cx="37.5" cy="21" r="2.3"/><circle cx="35" cy="36" r="2.3"/><circle cx="22" cy="13" r="2.3"/><circle cx="22" cy="31" r="2.3"/><circle cx="22" cy="36" r="2.3"/></g></svg>',
+  crear(root, sala) {
+    'use strict';
+    const STORE=[6,13];                 /* casillas 0-5 y kalaha 6: tú; 7-12 y 13: el rival */
+    const DEFAULTS={players:1,seeds:6,first:0,sweep:0,mode:'easy',tutor:'easy',numbers:true};
+    const MODE={easy:'fácil',hard:'difícil',tutorial:'tutorial'};
+    const DEPTH=4;                      /* siembras que calcula la máquina difícil */
+    const $=id=>root.getElementById(id);
+    const app=root.querySelector('.app'),board=$('board');
+    let S=null,ask=null,timer=0,anim=0,busy=false,paused=false,view=null,moving=null;
+    const pits=[],demo=()=>S.cfg.mode==='tutorial';
+    const face=()=>demo()?S.cfg.tutor:S.cfg.mode;
+    const auto=p=>demo()||(S.cfg.players===1&&p===1);      /* ¿juega el programa este lado? */
+
+    /* ----- reglas ----- */
+    const own=(p,i)=>p===0?i<6:i>6&&i<13;
+    const side=(b,p)=>b.slice(p*7,p*7+6).reduce((a,x)=>a+x,0);
+    const moves=(b,p)=>[0,1,2,3,4,5].map(j=>p*7+j).filter(i=>b[i]);
+    const numberOf=(p,i)=>STORE[p]-i;   /* casilla 1: la pegada a su kalaha */
+    /* Siembra desde la casilla i; devuelve el tablero nuevo y lo que ha pasado */
+    function sow(b,p,i){
+      const c=b.slice(),path=[];let n=c[i],k=i;c[i]=0;
+      while(n){k=(k+1)%14;if(k===STORE[1-p])continue;c[k]++;path.push(k);n--;}
+      const store=k===STORE[p];
+      let taken=0;
+      if(!store&&own(p,k)&&c[k]===1&&c[12-k]>0){taken=c[12-k]+1;c[STORE[p]]+=taken;c[k]=c[12-k]=0;}
+      const left=[side(c,0),side(c,1)];
+      let over=false,rest=null;
+      if(!left[0]||!left[1]){
+        over=true;
+        const who=left[0]?0:1;
+        if(left[who]){
+          const to=S.cfg.sweep?1-who:who;
+          rest={who,to,n:left[who]};c[STORE[to]]+=left[who];
+          for(let j=0;j<6;j++)c[who*7+j]=0;
+        }
+      }
+      return {b:c,path,last:k,again:store&&!over,taken,over,rest};
+    }
+
+    /* ----- la máquina ----- */
+    function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
+    const any=a=>a[rnd(a.length)];
+    const diff=(b,p)=>b[STORE[p]]-b[STORE[1-p]];
+    /* Fácil: juega al azar y solo la mitad de las veces aprovecha el turno extra */
+    function easyMove(b,p){
+      const m=moves(b,p),extra=m.filter(i=>sow(b,p,i).again);
+      return extra.length&&rnd(2)?any(extra):any(m);
+    }
+    /* Difícil: poda alfa-beta */
+    function search(b,p,depth,alpha,beta){
+      if(depth<=0)return diff(b,p)+.02*(side(b,p)-side(b,1-p));
+      const list=moves(b,p).map(i=>sow(b,p,i)).sort((x,y)=>(y.again-x.again)||(y.taken-x.taken));
+      for(const r of list){
+        const v=r.over?diff(r.b,p)*100:r.again?search(r.b,p,depth-1,alpha,beta):-search(r.b,1-p,depth-1,-beta,-alpha);
+        if(v>alpha)alpha=v;
+        if(alpha>=beta)break;
+      }
+      return alpha;
+    }
+    function hardMove(b,p){
+      let best=-Infinity,pick=[];
+      for(const i of moves(b,p)){
+        const r=sow(b,p,i);
+        const v=r.over?diff(r.b,p)*100:r.again?search(r.b,p,DEPTH-1,best-.001,Infinity):-search(r.b,1-p,DEPTH-1,-Infinity,.001-best);
+        if(v>best+1e-9){best=v;pick=[i];}else if(v>best-1e-9)pick.push(i);
+      }
+      return any(pick);
+    }
+    const machine=()=>(face()==='easy'?easyMove:hardMove)(S.board,S.turn);
+
+    /* ----- tutorial de Fácil: tres reglas que se hacen a mano ----- */
+    function byRules(b,p){
+      const near=moves(b,p).reverse();   /* de la casilla 1 a la 6 */
+      const tried=near.map(i=>({pit:i,r:sow(b,p,i)}));
+      const extra=tried.filter(t=>t.r.again);
+      if(extra.length)return {pit:extra[0].pit,rule:1,options:extra.length};
+      const caps=tried.filter(t=>t.r.taken).sort((x,y)=>y.r.taken-x.r.taken);
+      if(caps.length)return {pit:caps[0].pit,rule:2,options:caps.length,taken:caps[0].r.taken,end:caps[0].r.last};
+      const reach=near.find(i=>b[i]>=numberOf(p,i));
+      return {pit:reach===undefined?near[0]:reach,rule:3,reach:reach!==undefined};
+    }
+
+    /* ----- tutorial de Difícil: saldo = lo que gano menos lo más que ganará después el rival ----- */
+    function turns(b,p,first,out,seen){   /* todos los turnos completos, con sus turnos extra */
+      for(const i of moves(b,p)){
+        const r=sow(b,p,i),f=first===null?i:first,key=f+':'+r.again+':'+r.b;
+        if(seen.has(key))continue;
+        seen.add(key);
+        if(r.again)turns(r.b,p,f,out,seen);else out.push({b:r.b,first:f,over:r.over});
+      }
+      return out;
+    }
+    const allTurns=(b,p)=>turns(b,p,null,[],new Set());
+    function byBalance(b,p){
+      const best={},memo=new Map(),d0=diff(b,p);
+      const reply=e=>{
+        const key=String(e);
+        if(!memo.has(key)){const d=diff(e,1-p);memo.set(key,Math.max(...allTurns(e,1-p).map(t=>diff(t.b,1-p)-d)));}
+        return memo.get(key);
+      };
+      for(const t of allTurns(b,p)){
+        const gain=diff(t.b,p)-d0,back=t.over?0:reply(t.b),v=gain-back,old=best[t.first];
+        if(!old||v>old.v||v===old.v&&gain>old.gain)best[t.first]={v,gain,back,over:t.over,score:[t.b[STORE[p]],t.b[STORE[1-p]]]};
+      }
+      const top=Math.max(...Object.values(best).map(x=>x.v));
+      const held=i=>side(sow(b,p,i).b,p);
+      const tied=Object.keys(best).map(Number).filter(i=>best[i].v===top).sort((x,y)=>held(y)-held(x)||y-x);
+      const [pit,...others]=tied,same=others.filter(i=>held(i)===held(pit)).length;
+      const why=!same?'la que deja más semillas en mi lado':same===others.length?'la más cercana a mi kalaha'
+        :'la más cercana a mi kalaha entre las que dejan más semillas en mi lado';
+      return {pit,values:best,tied:others,why,extra:sow(b,p,pit).again};
+    }
+
+    /* ----- partida ----- */
+    function newGame(cfg,keepScore){
+      const old=S;
+      S={cfg:{...cfg},board:Array.from({length:14},(_,i)=>i===6||i===13?0:cfg.seeds),
+         turn:cfg.mode==='tutorial'?0:cfg.first,over:false,moves:0,hint:false,plan:null,log:[],
+         score:keepScore&&old?old.score:[0,0]};
+    }
+    function apply(i){
+      const p=S.turn,before=S.board,r=sow(before,p,i);
+      if(!S.log.length||S.log[0].p!==p)S.log=[];        /* lo que va pasando en este turno */
+      S.log.push({p,n:numberOf(p,i),gain:r.b[STORE[p]]-before[STORE[p]]-(r.rest&&r.rest.to===p?r.rest.n:0),taken:r.taken,again:r.again});
+      S.board=r.b;S.moves++;S.hint=false;S.plan=null;
+      if(r.over){
+        S.over=true;
+        const d=r.b[6]-r.b[13];
+        if(d&&!demo())S.score[d>0?0:1]++;
+      }else if(!r.again)S.turn=1-p;
+      return {before,r,i,p};
+    }
+
+    /* ----- dibujo ----- */
+    function el(tag,cls,parent){const e=document.createElement(tag);if(cls)e.className=cls;if(parent)parent.append(e);return e;}
+    function at(e,col,row){e.style.gridColumn=col;e.style.gridRow=row;return e;}
+    function build(){
+      for(let i=0;i<14;i++){
+        const p=i<7?0:1,store=i===6||i===13;
+        const hole=el(store?'div':'button',(store?'store':'pit')+' p'+p,board);
+        hole.beads=el('span','beads',hole);
+        if(store){hole.who=el('span','who',hole);hole.total=el('span','total',hole);}
+        else{
+          const row=p===0?i+1:13-i;
+          hole.type='button';at(hole,p===0?2:4,row);
+          at(el('span','num',board),p===0?1:5,row).textContent=numberOf(p,i);
+          hole.count=el('span','count',hole);
+          hole.addEventListener('click',()=>tap(i));
+        }
+        pits[i]=hole;
+      }
+    }
+    const who=p=>S.cfg.players===2&&!demo()?'Jugador '+(p+1):p===0?'Tú':'Máquina';
+    /* Dónde va cada semilla dentro de su hueco */
+    function spots(i,n){
+      const w=pits[i].clientWidth,h=pits[i].clientHeight,bead=parseFloat(app.style.getPropertyValue('--bead'))||11;
+      if(i!==6&&i!==13){                /* en espiral, como un puñado */
+        const c=(w/2-bead/2-w*.06)/Math.sqrt(Math.max(n,7));
+        return Array.from({length:n},(_,k)=>{const r=c*Math.sqrt(k+.7),a=k*2.39996+i;return [w/2+r*Math.cos(a),h/2+r*Math.sin(a)];});
+      }
+      /* en la kalaha, por filas y desde el centro hacia los lados */
+      const step=bead+1.5,most=Math.max(3,Math.floor((w-10-bead)/step)+1),cols=most%2?most:most-1;
+      const dy=Math.min(step,(h-76)/Math.max(1,Math.ceil(n/cols)));
+      return Array.from({length:n},(_,k)=>{
+        const row=Math.floor(k/cols),c=k%cols,y=30+row*dy+bead/2;
+        return [w/2+(c%2?-1:1)*Math.ceil(c/2)*step+(row%2?1.5:-1.5),i===13?y:h-y];
+      });
+    }
+    function paintBoard(){
+      const b=view||S.board;
+      pits.forEach((hole,i)=>{
+        const n=b[i],box=hole.beads;
+        while(box.children.length>n)box.lastChild.remove();
+        while(box.children.length<n)el('i','bead pop',box);
+        spots(i,n).forEach(([x,y],k)=>{const s=box.children[k].style;s.left=x+'px';s.top=y+'px';});
+        if(hole.total){hole.total.textContent=n;hole.setAttribute('aria-label','Kalaha de '+who(i<7?0:1)+': '+n);}
+        else{
+          hole.count.textContent=n;hole.count.hidden=!n;
+          hole.setAttribute('aria-label',who(i<7?0:1)+', casilla '+numberOf(i<7?0:1,i)+': '+n+(n===1?' semilla':' semillas'));
+        }
+      });
+    }
+    /* La mano con las semillas que faltan por sembrar */
+    function hand(i,n){
+      const h=$('hand');
+      if(!n){h.hidden=true;return;}
+      const a=pits[i].getBoundingClientRect(),b=board.getBoundingClientRect();
+      h.textContent=n;
+      h.style.transform='translate('+(a.left+a.width/2-b.left)+'px,'+(a.top+a.height/2-b.top)+'px)';
+      h.hidden=false;
+    }
+    const signed=v=>v>0?'+'+v:v<0?'−'+(-v):'0';
+    function tags(){
+      pits.forEach(hole=>hole.querySelector('.tag')?.remove());
+      if(busy||S.over||ask)return;
+      const p=S.turn,add=(i,cls,text)=>{el('span','tag '+cls,pits[i]).textContent=text;};
+      if(demo()){
+        if(!S.plan||p!==0)return;
+        if(S.cfg.tutor==='hard'){for(const i in S.plan.values)add(+i,'sum',signed(S.plan.values[i].v));return;}
+      }else if(auto(p)||!(S.cfg.mode==='easy'||S.hint))return;
+      moves(S.board,p).forEach(i=>{
+        const r=sow(S.board,p,i);
+        if(r.again)add(i,'extra','↻');else if(r.taken)add(i,'take','+'+r.taken);
+      });
+    }
+
+    /* ----- lo que se cuenta ----- */
+    const seeds=n=>n+(n===1?' semilla':' semillas');
+    const list=a=>a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:String(a[0]);
+    function tell(log){                 /* resumen del turno que se acaba de jugar */
+      const p=log[0].p,gain=log.reduce((a,x)=>a+x.gain,0),taken=log.reduce((a,x)=>a+x.taken,0);
+      const name=S.cfg.players===2&&!demo()?'El jugador '+(p+1):p===0?'Has':'La máquina';
+      const verb=name==='Has'?'jugado tu':'jugó su',pit=name==='Has'?'tu':'su';
+      return name+' '+(log.length>1?verb+'s casillas ':verb+' casilla ')+list(log.map(x=>x.n))
+        +(gain?': '+gain+' a '+pit+' kalaha'+(taken?', con una captura de '+taken:''):': nada a '+pit+' kalaha')+'.';
+    }
+    function verdict(){
+      const a=S.board[6],b=S.board[13],two=S.cfg.players===2&&!demo();
+      const title=a===b?'Empate':two?'Gana el jugador '+(a>b?1:2)+':':demo()?(a>b?'¡Victoria!':'Gana la máquina'):a>b?'¡Has ganado!':'Gana la máquina';
+      return {title,score:a===b?a+' a '+b:Math.max(a,b)+' a '+Math.min(a,b)};
+    }
+    function planText(){
+      const p=S.turn,plan=S.plan;
+      if(p===1)return '<span>La máquina juega su casilla <b>'+numberOf(1,plan.pit)+'</b>.</span>';
+      const n=numberOf(0,plan.pit),k=S.board[plan.pit];
+      if(S.cfg.tutor==='easy'){
+        if(plan.rule===1)return '<span><b>Regla 1 · turno extra.</b> La casilla '+n+' tiene '+(k===n?'justo '+seeds(k):seeds(k)+', da la vuelta')+' y la última cae en mi kalaha.</span>'
+          +(plan.options>1?'<span>Hay '+plan.options+' así: empiezo por la más cercana para no estropear las demás.</span>':'');
+        if(plan.rule===2)return '<span><b>Regla 2 · captura.</b> Desde la casilla '+n+', la última cae en mi casilla '+numberOf(0,plan.end)+', que está vacía.</span>'
+          +'<span>Me llevo '+seeds(plan.taken)+(plan.options>1?': la mayor captura posible.':', contando las de enfrente.')+'</span>';
+        return '<span><b>Regla 3.</b> No hay turno extra ni captura: juego '+(plan.reach?'la casilla más cercana que mete una en mi kalaha, la <b>'+n+'</b>.':'la más cercana a mi kalaha, la <b>'+n+'</b> (ninguna llega).')+'</span>';
+      }
+      const x=plan.values[plan.pit];
+      let out=x.over?'<span><b>Casilla '+n+'.</b> Con ella acaba la partida: '+x.score[0]+' a '+x.score[1]+'.</span>'
+        :'<span><b>Casilla '+n+': saldo '+signed(x.v)+'.</b> '+(plan.extra?'Contando los turnos extra, gano ':'Gano ')+x.gain
+          +(x.back>0?' y después el rival podrá sacar como mucho '+x.back+'.':x.back<0?' y, haga lo que haga el rival, me llegarán '+(-x.back)+' más.':' y después el rival no podrá sacar nada.')+'</span>';
+      if(plan.tied.length)out+='<span>Empata con '+(plan.tied.length>1?'las casillas ':'la ')+list(plan.tied.map(i=>numberOf(0,i)).sort())
+        +': elijo '+plan.why+'.</span>';
+      else if(Object.keys(plan.values).length>1)out+='<span>Es el mejor saldo de mis casillas.</span>';
+      return out;
+    }
+    function resultText(){              /* tutorial: qué ha pasado con la última siembra */
+      const x=S.log[S.log.length-1],me=x.p===0;
+      return '<span>'+(x.taken?(me?'Capturo ':'La máquina captura ')+seeds(x.taken)+'.'
+        :x.gain?(me?'Entra'+(x.gain===1?'':'n')+' '+x.gain+' en mi kalaha.':'La máquina mete '+x.gain+' en su kalaha.')
+        :(me?'Siembro sin sumar en mi kalaha.':'La máquina no suma.'))
+        +(x.again?' <b>'+(me?'¡Turno extra!':'Repite turno.')+'</b>':'')+'</span>';
+    }
+    function story(){
+      if(busy)return moving.said||resultText();
+      if(S.over){
+        const v=verdict(),easy=S.cfg.tutor==='easy';
+        return '<strong>'+v.title+' '+v.score+'</strong><span>'
+          +(easy?'Las tres reglas: turno extra, captura y llegar a la kalaha.':'El método: el mejor saldo y, a igualdad, quedarse con semillas.')+'</span>'
+          +(S.board[6]>S.board[13]?'':'<span>Esta vez no ha bastado: '+(easy?'ganan casi siempre, pero no siempre.':'la máquina calcula más lejos.')+'</span>');
+      }
+      if(S.plan)return planText();
+      if(S.moves&&S.log.length)return resultText();
+      return S.cfg.tutor==='easy'
+        ?'<span><b>Tutorial del modo fácil.</b> Juego por ti (izquierda) con tres reglas, por este orden:</span><span>1) turno extra, 2) capturar, 3) llegar a la kalaha.</span>'
+        :'<span><b>Tutorial del modo difícil.</b> Juego por ti y pongo a cada casilla su saldo:</span><span>lo que gano menos lo más que ganará después el rival.</span>';
+    }
+    function message(){
+      if(ask)return '<span>'+(ask.mode?'Cambiar a modo '+MODE[ask.mode]+' empieza':'Vas a empezar')+' una partida nueva.</span>';
+      if(demo())return story();
+      const two=S.cfg.players===2,p=S.turn;
+      if(busy){
+        const m=moving;
+        return '<span>'+(!two&&m.p===1?'La máquina juega su casilla ':two?'Jugador '+(m.p+1)+': casilla ':'Siembras tu casilla ')+numberOf(m.p,m.i)+'.</span>';
+      }
+      if(S.over){
+        const v=verdict();
+        return '<strong>'+v.title+' '+v.score+'</strong><span>'+(two?'Partidas: '+S.score[0]+' a '+S.score[1]+'.':'Partidas ganadas: tú '+S.score[0]+', máquina '+S.score[1]+'.')+'</span>';
+      }
+      const last=S.log.length?S.log[0].p:null;
+      let out='';
+      if(last!==null&&last!==p)out='<span>'+tell(S.log)+'</span>';
+      else if(last===p&&!auto(p))out='<span><b>¡Turno extra!</b></span>';
+      if(auto(p))return out+'<span>La máquina está pensando…</span>';
+      if(!S.moves)out+='<span>Toca una casilla '+(two?'de tu columna':'de la izquierda')+': sus semillas se siembran hacia tu kalaha.</span>';
+      out+='<span><b>'+(two?'Turno del jugador '+(p+1)+' ('+(p?'derecha':'izquierda')+').':'Te toca.')+'</b></span>';
+      if(S.hint){
+        const marked=moves(S.board,p).some(i=>{const r=sow(S.board,p,i);return r.again||r.taken;});
+        out+='<span>'+(marked?'Pista: <span class="key extra">↻</span> turno extra, número negro: lo que capturas.':'Pista: ahora ninguna casilla da turno extra ni captura.')+'</span>';
+      }
+      return out;
+    }
+
+    function render(){
+      const tut=demo(),p=S.turn,human=!busy&&!S.over&&!ask&&!auto(p);
+      app.classList.toggle('tutorial',tut);
+      app.classList.toggle('numbers',S.cfg.numbers);
+      $('mEasy').setAttribute('aria-pressed',S.cfg.mode==='easy');
+      $('mHard').setAttribute('aria-pressed',S.cfg.mode==='hard');
+      $('mDemo').setAttribute('aria-pressed',tut);
+      const mover=busy?moving.p:p;
+      $('turn').className='turn p'+mover;$('turn').hidden=S.over&&!busy;
+      pits.forEach((hole,i)=>{
+        if(hole.who){hole.who.textContent=who(i<7?0:1);return;}
+        hole.disabled=!(human&&own(p,i)&&S.board[i]);
+        hole.classList.toggle('play',!hole.disabled);
+        hole.classList.toggle('pick',tut&&!busy&&!ask&&!!S.plan&&S.plan.pit===i);
+      });
+      tags();
+      $('msg').innerHTML=message();
+      const two=S.cfg.players===2;
+      sala.marcador(tut?(S.over?S.moves+' jugadas':'Jugada '+(S.moves+(busy?0:1))):'Partidas '+S.score[0]+' – '+S.score[1]);
+      $('pick').hidden=!tut;
+      $('tEasy').setAttribute('aria-pressed',S.cfg.tutor==='easy');
+      $('tHard').setAttribute('aria-pressed',S.cfg.tutor==='hard');
+      $('btnHint').hidden=S.cfg.mode!=='hard'||S.over||!!ask||(two?false:p===1);
+      $('btnHint').disabled=S.hint||busy;
+      $('btnClear').hidden=!ask;
+      const go=$('btnGo'),strong=!!ask||tut||S.over;
+      go.className=strong?'primary':'ghost wide';
+      go.textContent=ask?(ask.mode?'Empezar en '+MODE[ask.mode]:'Sí, empezar')
+        :tut?(S.over?(S.cfg.tutor==='easy'?'Ver el modo difícil':'Otra demostración'):paused?'Continuar':'Pausa')
+        :S.over?'Jugar otra vez':'Nueva partida';
+    }
+    /* Tamaño de los huecos según el espacio libre */
+    function fit(){
+      const H=board.clientHeight,W=board.clientWidth;
+      if(!H)return;
+      const d=Math.floor(Math.max(40,Math.min(96,(H-16)/6-7,(W-68)/3.2)));
+      app.style.setProperty('--d',d+'px');
+      app.style.setProperty('--bead',Math.round(Math.max(7,d*.185))+'px');
+    }
+    function update(){render();fit();paintBoard();sala.guardar(S);}
+
+    /* ----- la siembra, semilla a semilla ----- */
+    function halt(){clearTimeout(timer);}
+    function stopAnim(){anim++;busy=false;view=null;moving=null;$('hand').hidden=true;pits.forEach(h=>h.classList.remove('flash'));}
+    function animate(m,done){
+      const token=++anim,{before,r,i,p}=m;
+      const later=(ms,fn)=>setTimeout(()=>{if(token===anim)fn();},ms);
+      busy=true;moving=m;view=before.slice();
+      let left=view[i];view[i]=0;
+      const T=Math.max(130,Math.min(290,2600/left));        /* las siembras largas van más deprisa */
+      update();hand(i,left);
+      const flash=(which,fn)=>{
+        which.forEach(j=>pits[j].classList.add('flash'));
+        later(660,()=>{which.forEach(j=>pits[j].classList.remove('flash'));fn();paintBoard();});
+      };
+      const drop=k=>{
+        if(k===r.path.length){capture();return;}
+        const j=r.path[k];
+        hand(j,left);
+        later(T,()=>{view[j]++;hand(j,--left);paintBoard();drop(k+1);});
+      };
+      const capture=()=>{
+        if(!r.taken){sweep();return;}
+        flash([r.last,12-r.last],()=>{view[STORE[p]]+=r.taken;view[r.last]=view[12-r.last]=0;later(250,sweep);});
+      };
+      const sweep=()=>{
+        if(!r.rest){finish();return;}
+        const theirs=[0,1,2,3,4,5].map(j=>r.rest.who*7+j);
+        flash(theirs.filter(j=>view[j]),()=>{view[STORE[r.rest.to]]+=r.rest.n;theirs.forEach(j=>{view[j]=0;});later(250,finish);});
+      };
+      const finish=()=>{stopAnim();done();};
+      later(220,()=>drop(0));
+    }
+
+    /* ----- turnos ----- */
+    const away=()=>document.hidden||$('dlgCfg').open||$('dlgHelp').open;
+    /* Lo que toca hacer sin que nadie toque nada: la máquina o el tutorial */
+    function next(ms){
+      halt();
+      if(busy||S.over||ask)return;
+      if(demo()){if(!paused)timer=setTimeout(tutorStep,ms);}
+      else if(auto(S.turn))timer=setTimeout(machineStep,ms);
+    }
+    function play(i){
+      const said=demo()&&S.plan?planText():'';
+      animate({...apply(i),said},()=>{update();next(demo()?1500:600);});
+    }
+    function machineStep(){
+      if(away()){next(600);return;}
+      play(machine());
+    }
+    function tutorStep(){
+      if(away()){next(600);return;}
+      if(S.plan){play(S.plan.pit);return;}
+      const p=S.turn,easy=S.cfg.tutor==='easy';
+      S.plan=p===1?{pit:machine()}:easy?byRules(S.board,p):byBalance(S.board,p);
+      update();next(p===1?1300:easy?3600:4600);
+    }
+    function tap(i){
+      if(busy||S.over||demo()||auto(S.turn)||!own(S.turn,i)||!S.board[i])return;
+      ask=null;halt();play(i);
+    }
+    function hint(){
+      if(busy||S.over||S.cfg.mode!=='hard'||auto(S.turn))return;
+      ask=null;S.hint=true;update();
+    }
+    function restart(){
+      halt();stopAnim();paused=false;ask=null;
+      newGame(S.cfg,true);update();next(demo()?4000:800);
+    }
+    function setMode(mode){
+      if(mode==='tutorial'&&!demo())S.cfg.tutor=S.cfg.mode;   /* el tutorial del modo en el que estabas */
+      S.cfg.mode=mode;restart();
+    }
+    const midGame=()=>!demo()&&S.moves>0&&!S.over;
+    function confirmFirst(what){halt();stopAnim();ask=what;update();}
+    function pickMode(mode){
+      ask=null;
+      if(mode===S.cfg.mode){update();next(600);return;}
+      if(midGame()){confirmFirst({mode});return;}
+      if(demo()||mode==='tutorial'||S.over){setMode(mode);return;}
+      S.cfg.mode=mode;update();next(600);
+    }
+    function pickTutor(tutor){
+      if(tutor===S.cfg.tutor&&!S.over)return;
+      S.cfg.tutor=tutor;restart();
+    }
+    function go(){
+      if(ask){if(ask.mode)setMode(ask.mode);else restart();return;}
+      if(demo()){
+        if(S.over){S.cfg.tutor='hard';restart();return;}
+        paused=!paused;if(paused)halt();else next(300);
+        update();return;
+      }
+      if(midGame()){confirmFirst({});return;}
+      restart();
+    }
+
+    /* ----- botones ----- */
+    $('mEasy').addEventListener('click',()=>pickMode('easy'));
+    $('mHard').addEventListener('click',()=>pickMode('hard'));
+    $('mDemo').addEventListener('click',()=>pickMode('tutorial'));
+    $('tEasy').addEventListener('click',()=>pickTutor('easy'));
+    $('tHard').addEventListener('click',()=>pickTutor('hard'));
+    $('btnGo').addEventListener('click',go);
+    $('btnHint').addEventListener('click',hint);
+    $('btnClear').addEventListener('click',()=>{ask=null;update();next(600);});
+    $('btnHelp').addEventListener('click',()=>$('dlgHelp').showModal());
+    $('helpClose').addEventListener('click',()=>$('dlgHelp').close());
+    $('btnCfg').addEventListener('click',()=>{
+      const c=S.cfg;
+      $('pl'+c.players).checked=$('se'+c.seeds).checked=$('fi'+c.first).checked=$('sw'+c.sweep).checked=true;
+      $('numbers').checked=c.numbers;
+      $('dlgCfg').showModal();
+    });
+    $('cfgClose').addEventListener('click',()=>$('dlgCfg').close());
+    $('cfgStart').addEventListener('click',()=>{
+      const val=n=>+root.querySelector('input[name='+n+']:checked').value;
+      const cfg={players:val('players'),seeds:val('seeds'),first:val('first'),sweep:val('sweep'),mode:S.cfg.mode,tutor:S.cfg.tutor,numbers:$('numbers').checked};
+      const keep=cfg.players===S.cfg.players;
+      $('dlgCfg').close();halt();stopAnim();paused=false;ask=null;
+      newGame(cfg,keep);update();next(demo()?4000:800);
+    });
+    $('numbers').addEventListener('change',e=>{
+      S.cfg.numbers=e.target.checked;app.classList.toggle('numbers',S.cfg.numbers);sala.guardar(S);
+    });
+
+    /* ----- arranque ----- */
+    build();
+    const saved=sala.cargar();
+    if(saved&&saved.cfg&&Array.isArray(saved.board)&&saved.board.length===14&&Array.isArray(saved.log))S=saved;
+    else newGame(DEFAULTS,false);
+    if(!MODE[S.cfg.mode])S.cfg.mode='easy';
+    if(S.cfg.tutor!=='hard')S.cfg.tutor='easy';
+    update();next(demo()?(S.moves?1500:4000):800);
+    new ResizeObserver(()=>{fit();paintBoard();}).observe(board);
+
+    return {
+      estado:()=>S,
+      mostrar(){update();next(demo()?1500:800);},
+      ocultar(){ask=null;halt();stopAnim();},
+      tecla(e){
+        if(demo()||$('dlgCfg').open||$('dlgHelp').open)return;
+        const k=Number(e.key);
+        if(k>=1&&k<=6){e.preventDefault();tap(STORE[S.turn]-k);}
+        else if(e.key==='p'||e.key==='P'){e.preventDefault();hint();}
+      }
+    };
+  }
+});
+</script>
+
 <!-- ======================= PLANTILLA PARA UN JUEGO NUEVO =======================
 Copia lo que hay entre las dos líneas de puntos, pégalo justo antes de este
 comentario y cambia "mijuego" por el nombre del tuyo. Saldrá solo en el menú.
+Para que se vea como los demás, usa las clases comunes (están en t-base):
+.app > .controls, .board y .dock con #msg y .actions.
 
 ...............................................................................
 <template id="t-mijuego">
