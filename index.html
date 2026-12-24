@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Juegos">
-<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil o difícil, con un tutorial para cada modo, solo o entre dos personas, del tipo Mastermind o Toros y Vacas. También Kalaha, el juego de sembrar y capturar semillas de la familia Mancala, contra la máquina o entre dos personas, con tutorial.">
+<meta name="claude:search" content="Sala de juegos en español: una sola página con un menú para elegir entre varios juegos. Incluye Cromoclave, un juego de lógica para descifrar un código de colores en modo fácil o difícil, con un tutorial para cada modo, solo o entre dos personas, del tipo Mastermind o Toros y Vacas. También Kalaha, el juego de sembrar y capturar semillas de la familia Mancala, contra la máquina o entre dos personas, con tutorial. Y Carro de nueve, el juego del molino o alquerque de nueve: tres en línea y captura, contra la máquina o entre dos personas, con tutorial.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <!--
   SALA DE JUEGOS: un único archivo HTML para todos los juegos.
@@ -124,7 +124,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* ventanas */
 dialog{width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:18px;border:0;border-radius:18px;background:var(--felt);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(246,239,224,.18)}
 dialog::backdrop{background:rgba(3,16,15,.72)}
-h2{margin:0 0 12px;font:800 22px/1.1 var(--display)}
+h2{margin:0 0 12px;font:800 22px/1.1 var(--display);outline:none}
 fieldset{margin:0 0 11px;padding:0;border:0;min-width:0}
 legend{padding:0;margin-bottom:5px;font-size:13px;font-weight:700;color:var(--ink-soft)}
 .seg{display:flex;gap:6px}
@@ -174,6 +174,7 @@ const Sala = (() => {
         if (actual === juego.id) $('marcador').textContent = texto;
       }
     };
+    root.querySelectorAll('dialog h2').forEach(h => { h.tabIndex = -1; h.autofocus = true; });
     reg.api = juego.crear(root, sala) || {};
   }
 
@@ -1501,6 +1502,770 @@ Sala.registrar({
         const k=Number(e.key);
         if(k>=1&&k<=6){e.preventDefault();tap(STORE[S.turn]-k);}
         else if(e.key==='p'||e.key==='P'){e.preventDefault();hint();}
+      }
+    };
+  }
+});
+</script>
+
+<!-- ============================ JUEGO: CARRO DE NUEVE ============================ -->
+<template id="t-carro">
+<style>
+.app{--d:40px}
+#msg{min-height:96px}
+.tutorial #msg{min-height:96px}
+/* tablero: las fichas sin colocar arriba y abajo, y en medio los tres cuadrados */
+.board{display:flex;flex-direction:column;gap:3px;padding:6px 8px}
+.tray{flex:none;display:flex;align-items:center;gap:8px;height:27px;padding:0 10px;border:1px solid transparent;border-radius:999px;color:#2b1607}
+.tray.on{background:rgba(255,242,212,.42);border-color:#6d4310}
+.who{flex:none;min-width:60px;font:700 10px/1 var(--body);letter-spacing:.07em;text-transform:uppercase}
+.slots{flex:1;min-width:0;display:flex;justify-content:center;gap:3px}
+.slot{flex:0 1 15px;aspect-ratio:1;border-radius:50%;background:#8d5d30;box-shadow:inset 0 1px 3px rgba(50,22,0,.7)}
+.left{flex:none;min-width:60px;text-align:right;font:700 11px/1 var(--body);white-space:nowrap}
+.left b{margin-left:3px;font:800 18px/1 var(--display)}
+.field{flex:1;min-height:0;position:relative}
+.square{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.square svg{display:block;width:100%;height:100%;overflow:visible}
+.square text{fill:#3f2408;font:700 25px var(--body);text-anchor:middle;dominant-baseline:central}
+.cut{stroke:#4a2a0c;stroke-width:7;fill:none;stroke-linejoin:round}
+.lit{stroke:rgba(255,236,200,.6);stroke-width:7;fill:none;stroke-linejoin:round}
+.mline{stroke:#fff1b8;stroke-width:22;stroke-linecap:round;fill:none}
+
+/* puntos y fichas */
+.pt{position:absolute;z-index:1;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);padding:0;border:0;border-radius:50%;background:none}
+.pt::before{content:"";position:absolute;inset:34%;border-radius:50%;background:#4a2a0c;box-shadow:0 1px 0 rgba(255,236,200,.55)}
+.man{position:absolute;inset:4%;border-radius:50%;pointer-events:none}
+.man::after{content:"";position:absolute;inset:22%;border:1.5px solid rgba(100,66,18,.35);border-radius:50%}
+.p0.man,.slot.p0{background:radial-gradient(circle at 36% 30%,#fffef9 0 12%,#f3ead6 48%,#d2c09b 100%);box-shadow:0 2px 4px rgba(35,14,0,.65),inset 0 0 0 1px rgba(90,60,20,.4)}
+.p1.man,.slot.p1{background:radial-gradient(circle at 36% 30%,#94919e 0 6%,#3a3742 30%,#0f0e13 72%);box-shadow:0 2px 4px rgba(35,14,0,.65),inset 0 0 0 1px rgba(255,255,255,.14)}
+.p1.man::after{border-color:rgba(255,255,255,.22)}
+.pt.can .man{box-shadow:0 0 0 2px #fff8de,0 2px 5px 2px rgba(35,14,0,.55)}
+.pt.sel .man{transform:scale(1.1);box-shadow:0 0 0 3px #fff8de,0 0 0 5px #4a2a0c,0 5px 9px rgba(0,0,0,.55)}
+.pt.dest::before{inset:30%;background:var(--brass);box-shadow:0 0 0 2px #4a2a0c}
+.pt.takeable .man{box-shadow:0 0 0 3px #d3243a,0 0 0 5px #fff8de;animation:beat 1s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(.86)}}
+/* avisos: estrella donde se cierra, aro rojo donde puede cerrar el rival */
+.pt.warn{box-shadow:0 0 0 2px #fff8de,inset 0 0 0 4px #c4213a}
+.pt.star::after{content:"★";position:absolute;inset:18%;display:grid;place-items:center;border-radius:50%;background:var(--brass);color:var(--brass-ink);font-size:calc(var(--d)*.42);line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.55)}
+/* tutorial: a dónde va, desde dónde, qué se retira y qué se descarta */
+.pt.pick{box-shadow:0 0 0 3px #fff8de,0 0 0 6px #4a2a0c;background:rgba(255,246,220,.55)}
+.pt.from .man{box-shadow:0 0 0 3px #fff8de,0 0 0 5px #4a2a0c}
+.pt.victim .man::after{content:"✕";inset:0;display:grid;place-items:center;border:0;color:#e2344a;font:700 calc(var(--d)*.7)/1 var(--body)}
+.pt.no::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;color:#8c1224;font:700 calc(var(--d)*.55)/1 var(--body);text-shadow:0 0 3px #f6e2bd,0 0 3px #f6e2bd}
+.pt.no::before{display:none}
+.pt.flash .man{animation:flash .4s ease-in-out 2}
+@keyframes flash{50%{filter:brightness(1.7);transform:scale(1.14)}}
+.pt.out .man{animation:out .4s ease-in forwards}
+@keyframes out{to{transform:scale(1.7);opacity:0}}
+.ghost-man{position:absolute;z-index:3;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);pointer-events:none;transition:left .3s ease-in-out,top .3s ease-in-out}
+.wide{flex:1}
+.key{display:inline-block;min-width:18px;height:18px;border-radius:50%;font:700 11px/18px var(--body);text-align:center;vertical-align:-3px}
+.key.star{background:var(--brass);color:var(--brass-ink)}
+.key.warn{box-shadow:inset 0 0 0 4px #e2344a,0 0 0 1px #f6efe0}
+@media (max-height:620px){#msg,.tutorial #msg{min-height:80px;font-size:13.5px}.tray{height:22px}.left b{font-size:15px}}
+@media (max-height:540px){.app{overflow-y:auto}.board{flex:none;height:100%;min-height:260px}}   /* móvil apaisado */
+</style>
+
+<div class="app">
+  <div class="controls">
+    <div class="mode" role="group" aria-label="Modo de juego">
+      <button type="button" id="mEasy" aria-pressed="true">Fácil</button>
+      <button type="button" id="mHard" aria-pressed="false">Difícil</button>
+      <button type="button" id="mDemo" aria-pressed="false">Tutorial</button>
+    </div>
+    <div class="tools">
+      <button type="button" id="btnHelp">Reglas</button>
+      <button type="button" id="btnCfg">Ajustes</button>
+    </div>
+  </div>
+
+  <div class="board" id="board">
+    <div class="tray" id="tray1"></div>
+    <div class="field" id="field">
+      <div class="square" id="square">
+        <svg id="svg" aria-hidden="true">
+          <path class="lit" transform="translate(0 4)"/>
+          <path class="mline" id="mline"/>
+          <path class="cut"/>
+          <g id="coords"></g>
+        </svg>
+        <div class="man ghost-man" id="ghost" hidden></div>
+      </div>
+    </div>
+    <div class="tray" id="tray0"></div>
+  </div>
+
+  <div class="dock">
+    <p id="msg" role="status"></p>
+    <div class="actions">
+      <div class="pick" id="pick" role="group" aria-label="Tutorial del modo">
+        <button type="button" id="tEasy" aria-pressed="true">Fácil</button>
+        <button type="button" id="tHard" aria-pressed="false">Difícil</button>
+      </div>
+      <button type="button" class="ghost wide" id="btnHint">Pista</button>
+      <button type="button" class="ghost" id="btnClear">Cancelar</button>
+      <button type="button" class="primary" id="btnGo">Nueva partida</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgCfg" aria-label="Ajustes">
+  <h2>Ajustes</h2>
+  <fieldset><legend>Jugadores</legend><div class="seg">
+    <label><input type="radio" name="players" id="pl1" value="1">Contra la máquina</label>
+    <label><input type="radio" name="players" id="pl2" value="2">Dos personas</label>
+  </div></fieldset>
+  <fieldset><legend>Empieza</legend><div class="seg">
+    <label><input type="radio" name="first" id="fi0" value="0">Tú (blancas)</label>
+    <label><input type="radio" name="first" id="fi1" value="1">El rival (negras)</label>
+  </div></fieldset>
+  <fieldset><legend>Cuando quedan tres fichas</legend><div class="seg">
+    <label><input type="radio" name="fly" id="fl0" value="0">Siguen las líneas</label>
+    <label><input type="radio" name="fly" id="fl1" value="1">Saltan a cualquier punto</label>
+  </div></fieldset>
+  <label class="check"><input type="checkbox" id="coordsOn">Mostrar letras y números en el tablero</label>
+  <div class="actions">
+    <button type="button" class="ghost" id="cfgClose">Cerrar</button>
+    <button type="button" class="primary" id="cfgStart">Empezar partida nueva</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp" aria-label="Reglas">
+  <h2>Cómo se juega</h2>
+  <ul>
+    <li>También se llama <b>molino</b> o <b>alquerque de nueve</b>. Cada jugador tiene 9 fichas y el tablero, 24 puntos.</li>
+    <li>Primero se colocan por turnos en puntos libres. Cuando están todas, se mueven por las líneas a un punto vecino libre (en Ajustes puedes dejar que, con solo tres, salten a cualquiera).</li>
+    <li><b>Molino:</b> tres fichas tuyas seguidas en una línea recta. Al formarlo retiras una ficha contraria que no esté en un molino (salvo que todas lo estén). Aunque formes dos a la vez, retiras una. Puedes abrirlo y volver a cerrarlo.</li>
+    <li>Gana quien deja al contrario con dos fichas o sin poder mover.</li>
+    <li>Hay tablas si una posición se repite tres veces o pasan 50 turnos seguidos sin molinos.</li>
+    <li><b>Modo fácil:</b> la máquina falla a menudo y el tablero avisa: <span class="key star">★</span> aquí cierras molino; <span class="key warn"></span> aquí puede cerrarlo el rival.</li>
+    <li><b>Modo difícil:</b> la máquina calcula cuatro turnos por delante y no hay avisos. <b>Pista</b> los muestra en ese turno.</li>
+    <li><b>Tutorial:</b> el programa juega por ti y explica cada jugada. El de fácil usa cuatro reglas; el de difícil descarta las jugadas peligrosas (✕) y elige entre las demás. Puedes aplicar los dos a mano.</li>
+    <li><b>Línea viva:</b> la que solo tiene fichas de un color.</li>
+  </ul>
+  <div class="actions"><button type="button" class="primary" id="helpClose">Entendido</button></div>
+</dialog>
+</template>
+
+<script>
+Sala.registrar({
+  id: 'carro',
+  titulo: 'Carro de nueve',
+  tituloHTML: '<span style="font-size:clamp(18px,5.4vw,24px)">Carro de nueve</span>',
+  descripcion: 'Haz tres en línea y come fichas. Fácil o difícil, con tutorial.',
+  icono: '<svg viewBox="0 0 44 44" width="52" height="52"><path d="M4 4h36v36H4zM10 10h24v24H10zM16 16h12v12H16zM22 4v12M22 28v12M4 22h12M28 22h12" fill="none" stroke="#4a2a0c" stroke-width="1.8"/><g fill="#fbf5e6" stroke="#7d6636" stroke-width=".8"><circle cx="4" cy="4" r="4"/><circle cx="22" cy="4" r="4"/><circle cx="40" cy="4" r="4"/><circle cx="16" cy="28" r="4"/></g><g fill="#17151b"><circle cx="34" cy="22" r="4"/><circle cx="10" cy="34" r="4"/><circle cx="28" cy="16" r="4"/><circle cx="40" cy="40" r="4"/></g></svg>',
+  crear(root, sala) {
+    'use strict';
+    /* ----- el tablero: 24 puntos; cada jugador es un número de 24 bits ----- */
+    /* punto = cuadrado*8 + posición (0 arriba a la izquierda y en el sentido del reloj) */
+    const MILLS=[];                                     /* las 16 líneas de tres */
+    for(let r=0;r<3;r++)for(const s of [[0,1,2],[2,3,4],[4,5,6],[6,7,0]])MILLS.push(s.map(p=>r*8+p));
+    for(const p of [1,3,5,7])MILLS.push([p,8+p,16+p]);
+    const MASKS=MILLS.map(m=>m.reduce((a,i)=>a|1<<i,0));
+    const THROUGH=Array.from({length:24},(_,i)=>MASKS.filter(m=>m>>i&1));
+    const ADJ=Array.from({length:24},(_,i)=>{
+      const r=i>>3,p=i&7,a=[r*8+(p+7)%8,r*8+(p+1)%8];
+      if(p&1){if(r>0)a.push(i-8);if(r<2)a.push(i+8);}
+      return a;
+    });
+    const NEAR=ADJ.map(a=>a.reduce((m,i)=>m|1<<i,0));
+    const ALL=0xffffff;
+    const bits=m=>{const a=[];while(m){const b=m&-m;a.push(31-Math.clz32(b));m^=b;}return a;};
+    const count=m=>{m-=m>>>1&0x55555555;m=(m&0x33333333)+(m>>>2&0x33333333);return Math.imul(m+(m>>>4)&0x0f0f0f0f,0x01010101)>>>24;};
+
+    /* ----- reglas: una posición es {b:[fichas J1, fichas J2], h:[en la mano], fly} ----- */
+    const free=s=>ALL&~(s.b[0]|s.b[1]);
+    const total=(s,p)=>count(s.b[p])+s.h[p];
+    const flies=(s,p)=>!!s.fly&&!s.h[p]&&count(s.b[p])===3;
+    const reach=(s,p,from)=>(from<0||flies(s,p)?ALL:NEAR[from])&free(s);
+    const milled=(mask,i)=>THROUGH[i].some(m=>(mask&m)===m);
+    const takeable=mask=>{const loose=bits(mask).filter(i=>!milled(mask,i));return loose.length?loose:bits(mask);};
+    const closes=(s,p,from,to)=>milled((s.b[p]&~(from<0?0:1<<from))|1<<to,to);
+    function steps(s,p){                                /* [desde, hasta]; desde = -1 al colocar */
+      const out=[];
+      if(s.h[p]){for(const to of bits(free(s)))out.push([-1,to]);}
+      else for(const from of bits(s.b[p]))for(const to of bits(reach(s,p,from)))out.push([from,to]);
+      return out;
+    }
+    function moves(s,p){                                /* jugadas completas, con la ficha que se retira */
+      const out=[];
+      for(const [from,to] of steps(s,p)){
+        if(s.b[1-p]&&closes(s,p,from,to))for(const take of takeable(s.b[1-p]))out.push({from,to,take});
+        else out.push({from,to,take:-1});
+      }
+      return out;
+    }
+    function after(s,p,m){
+      const b=[s.b[0],s.b[1]],h=[s.h[0],s.h[1]];
+      if(m.from<0)h[p]--;else b[p]&=~(1<<m.from);
+      b[p]|=1<<m.to;
+      if(m.take>=0)b[1-p]&=~(1<<m.take);
+      return {b,h,fly:s.fly};
+    }
+    /* Puntos en los que p podría cerrar un molino si fuera su turno */
+    function threats(s,p){
+      const f=free(s);let out=0;
+      for(const m of MASKS){
+        const gap=m&f;
+        if(!gap||gap&(gap-1)||count(s.b[p]&m)!==2)continue;
+        if(s.h[p])out|=gap;
+        else if((flies(s,p)?ALL:NEAR[31-Math.clz32(gap)])&s.b[p]&~m)out|=gap;
+      }
+      return out;
+    }
+    const stuck=(s,p)=>!s.h[p]&&!flies(s,p)&&bits(s.b[p]).every(i=>!(NEAR[i]&free(s)));
+    const lost=(s,p)=>total(s,p)<3||stuck(s,p);         /* p, a punto de jugar, ha perdido */
+    const key=(s,p)=>s.b[0]+','+s.b[1]+','+p;
+
+    /* ----- la máquina ----- */
+    function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
+    const any=a=>a[rnd(a.length)];
+    /* Fácil: juega al azar; a veces cierra un molino o tapa el del rival */
+    function easyMove(s,p){
+      const all=steps(s,p),shut=all.filter(([f,t])=>closes(s,p,f,t)),danger=threats(s,1-p);
+      const block=all.filter(([,t])=>danger>>t&1);
+      const [from,to]=shut.length&&rnd(2)?any(shut):block.length&&!rnd(3)?any(block):any(all);
+      const take=s.b[1-p]&&closes(s,p,from,to)?any(takeable(s.b[1-p])):-1;
+      return {from,to,take};
+    }
+    /* Difícil: poda alfa-beta */
+    const WIN=100000;
+    function value(s,p){                                /* cómo está la cosa para p, que va a jugar */
+      const o=1-p,me=s.b[p],op=s.b[o],f=free(s),placing=s.h[p]||s.h[o];
+      let two=0,mill=0,mob=0,blocked=0;
+      for(const m of MASKS){
+        const a=count(me&m),b=count(op&m);
+        if(a===3)mill++;else if(b===3)mill--;else if(a===2&&!b)two++;else if(b===2&&!a)two--;
+      }
+      for(let i=0;i<24;i++){
+        const mine=me>>i&1;
+        if(!mine&&!(op>>i&1))continue;
+        const n=count(NEAR[i]&f),k=mine?1:-1;
+        mob+=k*n;if(!n)blocked-=k;
+      }
+      return 100*(total(s,p)-total(s,o))+(placing?10:8)*two+(placing?3:5)*mob+(placing?4:12)*blocked+(placing?6:9)*mill
+        +(threats(s,p)?55:0);
+    }
+    function ordered(s,p){
+      const danger=threats(s,1-p);
+      return moves(s,p).map(m=>[m,(m.take>=0?4:0)+(danger>>m.to&1?2:0)+(ADJ[m.to].length>3?1:0)]).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
+    }
+    function search(s,p,depth,alpha,beta){
+      if(lost(s,p))return -WIN-depth;
+      if(depth<=0)return value(s,p);
+      for(const m of ordered(s,p)){
+        const v=-search(after(s,p,m),1-p,depth-1,-beta,-alpha);
+        if(v>alpha){alpha=v;if(alpha>=beta)break;}
+      }
+      return alpha;
+    }
+    /* seen: posiciones ya vistas, para no dar vueltas cuando se va ganando */
+    function hardMove(s,p,depth,seen){
+      let best=-Infinity,pick=[];
+      for(const m of ordered(s,p)){
+        const t=after(s,p,m),again=seen&&seen[key(t,1-p)]||0;
+        let v=again>1?0:-search(t,1-p,depth-1,-Infinity,-(best-.5));
+        if(again===1&&v>0)v-=40;
+        if(v>best){best=v;pick=[m];}else if(v===best)pick.push(m);
+      }
+      return any(pick);
+    }
+
+    /* ----- tutorial de Fácil: cuatro reglas que se hacen a mano ----- */
+    /* Lo que estorba una ficha rival: está en parejas suyas o tapa parejas mías */
+    function nuisance(s,p,i){
+      const o=1-p,f=free(s);
+      let n=0;
+      for(const m of THROUGH[i]){
+        if(count(s.b[o]&m)===2&&count(f&m)===1)n+=4;
+        else if(count(s.b[p]&m)===2&&count(s.b[o]&m)===1)n+=3;
+        else if(count(s.b[o]&m)===3)n+=1;
+      }
+      return 10*n+count(NEAR[i]&f);
+    }
+    const best=(list,score)=>{const v=list.map(score),top=Math.max(...v);return list.filter((_,i)=>v[i]===top);};
+    function byRules(s,p){
+      const all=moves(s,p);
+      const shut=all.filter(m=>m.take>=0);
+      if(shut.length)return {move:any(best(shut,m=>nuisance(s,p,m.take))),rule:1};
+      const danger=threats(s,1-p);
+      const block=all.filter(m=>danger>>m.to&1);
+      if(block.length){
+        const safe=best(block,m=>-count(threats(after(s,p,m),1-p)));
+        return {move:any(safe),rule:2};
+      }
+      const now=count(threats(s,p));
+      const pairs=best(all,m=>count(threats(after(s,p,m),p)));
+      if(count(threats(after(s,p,pairs[0]),p))>now)return {move:any(pairs),rule:3};
+      return {move:any(best(all,m=>ADJ[m.to].length-(m.from<0?0:ADJ[m.from].length/10))),rule:4};
+    }
+
+    /* ----- tutorial de Difícil: filtrar y elegir, mirando la respuesta del rival ----- */
+    /* ¿Puede p, que acaba de jugar, cerrar un molino en su próximo turno haga lo que haga el otro? */
+    function certain(s,p){
+      const o=1-p;
+      if(!threats(s,p))return false;
+      for(const m of moves(s,o)){
+        const t=after(s,o,m);
+        if(total(t,p)<3||!threats(t,p))return false;
+      }
+      return true;
+    }
+    /* ¿Puede o, que va a jugar, dejar preparado un molino imparable? */
+    function fork(s,o){
+      for(const [from,to] of steps(s,o)){
+        if(closes(s,o,from,to))continue;
+        if(certain(after(s,o,{from,to,take:-1}),o))return true;
+      }
+      return false;
+    }
+    const live=(t,p)=>MASKS.reduce((n,m)=>n+(t.b[p]&m&&!(t.b[1-p]&m)?1:0),0);   /* líneas vivas: solo con fichas de p */
+    const room=(t,p)=>bits(t.b[p]).reduce((n,i)=>n+count(NEAR[i]&free(t)),0);    /* salidas */
+    const cross=m=>ADJ[m.to].length-(m.from<0?0:ADJ[m.from].length);              /* caminos que se ganan */
+    function byPlan(s,p,seen){
+      const o=1-p;
+      let list=moves(s,p).map(m=>({m,t:after(s,p,m)})),rule='any',bad=0,ok;
+      const keep=(why,score)=>{const n=list.length;list=best(list,score);if(list.length<n)rule=why;};
+      const shut=list.some(x=>x.m.take>=0);
+      if(shut)list=list.filter(x=>x.m.take>=0);                       /* 1. cerrar */
+      const won=list.find(x=>lost(x.t,o));
+      if(won)return {move:won.m,rule:'win',shut,cut:[],bad};
+      const to=l=>new Set(l.map(x=>x.m.to)),start=to(list);
+      ok=list.filter(x=>!threats(x.t,o));                             /* 2. que no pueda cerrar */
+      if(ok.length)list=ok;else bad=1;
+      ok=list.filter(x=>!fork(x.t,o));                                /* 3. ni preparar dos amenazas */
+      if(ok.length)list=ok;else if(!bad)bad=2;
+      const left=to(list),cut=[...start].filter(i=>!left.has(i));
+      if(left.size===1)rule='only';
+      const sure=list.filter(x=>certain(x.t,p));                      /* 4. asegurarse un molino */
+      if(sure.length){list=sure;rule='sure';}
+      else{
+        if(seen)keep('new',x=>-(seen[key(x.t,o)]||0));                /* 5. no repetir posición */
+        keep('lines',x=>live(x.t,p)-live(x.t,o));                     /* 6. líneas vivas */
+        keep('cross',x=>cross(x.m));                                  /* 7. cruce con más caminos */
+        keep('room',x=>room(x.t,p)-room(x.t,o));                      /* 8. más salidas */
+        keep('pairs',x=>count(threats(x.t,p)));                       /* 9. más parejas */
+      }
+      if(shut)list=best(list,x=>nuisance(s,p,x.m.take));
+      return {move:any(list).m,rule,shut,cut,bad};
+    }
+    const DEFAULTS={players:1,first:0,fly:0,mode:'easy',tutor:'easy',coords:true};
+    const MODE={easy:'fácil',hard:'difícil',tutorial:'tutorial'};
+    const COLOR=['blanca','negra'];
+    const DEPTH=4;                      /* turnos que calcula la máquina difícil */
+    const $=id=>root.getElementById(id);
+    const app=root.querySelector('.app'),square=$('square'),ghost=$('ghost');
+    let S=null,sel=-1,ask=null,timer=0,anim=0,busy=false,paused=false,view=null,moving=null,vb=null;
+    const pts=[];
+    const demo=()=>S.cfg.mode==='tutorial';
+    const auto=p=>demo()||(S.cfg.players===1&&p===1);      /* ¿juega el programa este color? */
+    const two=()=>S.cfg.players===2&&!demo();
+    const who=p=>two()?'Jugador '+(p+1):p===0?'Tú':'Máquina';
+
+    /* ----- el dibujo del tablero: columnas a-g y filas 1-7 ----- */
+    const XY=i=>{const r=i>>3,p=i&7,a=r,b=6-r;return [[a,3,b,b,b,3,a,a][p],[a,a,a,3,b,b,b,3][p]];};
+    const name=i=>{const [x,y]=XY(i);return 'abcdefg'[x]+(7-y);};
+    const unit=v=>50+100*v;
+    function place(node,i){
+      const [x,y]=XY(i);
+      node.style.left=(unit(x)-vb.x)/vb.side*100+'%';
+      node.style.top=unit(y)/vb.side*100+'%';
+    }
+    function layout(){
+      vb=S.cfg.coords?{x:-34,side:734}:{x:0,side:700};
+      $('svg').setAttribute('viewBox',vb.x+' 0 '+vb.side+' '+vb.side);
+      $('coords').innerHTML=S.cfg.coords?[0,1,2,3,4,5,6].map(k=>'<text x="-16" y="'+unit(k)+'">'+(7-k)+'</text><text x="'+unit(k)+'" y="718">'+'abcdefg'[k]+'</text>').join(''):'';
+      pts.forEach(place);
+    }
+    function build(){
+      let d='';
+      for(const r of [0,1,2]){const a=unit(r),side=600-200*r;d+='M'+a+' '+a+'h'+side+'v'+side+'h'+(-side)+'z';}
+      d+='M350 50v200M350 450v200M50 350h200M450 350h200';
+      root.querySelectorAll('.cut,.lit').forEach(p=>p.setAttribute('d',d));
+      /* orden de lectura: de arriba abajo y de izquierda a derecha */
+      const order=Array.from({length:24},(_,i)=>i).sort((a,b)=>XY(a)[1]-XY(b)[1]||XY(a)[0]-XY(b)[0]);
+      for(const i of order){
+        const node=document.createElement('button');
+        node.type='button';node.className='pt';
+        node.addEventListener('click',()=>tap(i));
+        square.append(node);pts[i]=node;
+      }
+    }
+
+    /* ----- partida ----- */
+    function newGame(cfg,keepScore){
+      const old=S;
+      S={cfg:{...cfg},fly:cfg.fly,b:[0,0],h:[9,9],turn:cfg.mode==='tutorial'?0:cfg.first,take:null,
+         over:false,winner:null,why:'',plies:0,quiet:0,seen:{},hint:false,plan:null,last:null,said:'',
+         score:keepScore&&old?old.score:[0,0]};
+      sel=-1;
+    }
+    const snapshot=()=>({b:[...S.b],h:[...S.h]});
+    /* Primera parte del turno: colocar o mover */
+    function shift(from,to){
+      const p=S.turn;
+      if(from<0)S.h[p]--;else S.b[p]&=~(1<<from);
+      S.b[p]|=1<<to;
+    }
+    /* Segunda parte: retirar, si hubo molino, y pasar el turno */
+    function endTurn(m){
+      const p=S.turn,o=1-p;
+      if(m.take>=0){S.b[o]&=~(1<<m.take);S.quiet=0;S.seen={};}else S.quiet++;
+      S.plies++;S.turn=o;S.take=null;S.hint=false;S.plan=null;S.last={p,from:m.from,to:m.to,take:m.take};
+      if(lost(S,o)){S.over=true;S.winner=p;S.why=total(S,o)<3?'few':'stuck';}
+      else if(!S.h[0]&&!S.h[1]){
+        const k=key(S,o);
+        S.seen[k]=(S.seen[k]||0)+1;
+        if(S.seen[k]>=3){S.over=true;S.winner=-1;S.why='rep';}
+        else if(S.quiet>=50){S.over=true;S.winner=-1;S.why='long';}
+      }
+      if(S.over&&S.winner>=0&&!demo())S.score[S.winner]++;
+    }
+
+    /* ----- la animación: la ficha se desliza, el molino brilla y la retirada se va ----- */
+    function stopAnim(){
+      anim++;busy=false;view=null;moving=null;
+      ghost.hidden=true;$('mline').removeAttribute('d');
+      pts.forEach(n=>n.classList.remove('flash','out'));
+    }
+    function animate(a,done){
+      const token=++anim;
+      const later=(ms,fn)=>setTimeout(()=>{if(token===anim)fn();},ms);
+      busy=true;moving=a;view={b:[...a.before.b],h:[...a.before.h]};
+      const finish=()=>{stopAnim();done();};
+      const capture=()=>{
+        if(a.take<0){finish();return;}
+        pts[a.take].classList.add('out');
+        later(420,finish);
+      };
+      const mill=()=>{
+        if(!a.mill){capture();return;}
+        const lines=MILLS.filter((line,k)=>MASKS[k]>>a.to&1&&(view.b[a.p]&MASKS[k])===MASKS[k]);
+        $('mline').setAttribute('d',lines.map(line=>{
+          const xs=line.map(i=>XY(i)).sort((u,v)=>u[0]-v[0]||u[1]-v[1]);
+          return 'M'+unit(xs[0][0])+' '+unit(xs[0][1])+'L'+unit(xs[2][0])+' '+unit(xs[2][1]);
+        }).join(''));
+        lines.flat().forEach(i=>pts[i].classList.add('flash'));
+        later(820,()=>{$('mline').removeAttribute('d');pts.forEach(n=>n.classList.remove('flash'));capture();});
+      };
+      if(a.only){update();capture();return;}          /* solo queda retirar (jugada de una persona) */
+      if(a.from<0){
+        view.b[a.p]|=1<<a.to;view.h[a.p]--;update(a.to);later(a.mill?260:280,mill);
+        return;
+      }
+      view.b[a.p]&=~(1<<a.from);update();
+      ghost.className='man ghost-man p'+a.p;place(ghost,a.from);ghost.hidden=false;
+      void ghost.offsetWidth;
+      place(ghost,a.to);
+      later(330,()=>{ghost.hidden=true;view.b[a.p]|=1<<a.to;paintBoard();mill();});
+    }
+
+    /* ----- turnos ----- */
+    const away=()=>document.hidden||$('dlgCfg').open||$('dlgHelp').open;
+    const halt=()=>clearTimeout(timer);
+    const machine=()=>(demo()?S.cfg.tutor:S.cfg.mode)==='easy'?easyMove(S,S.turn):hardMove(S,S.turn,DEPTH,S.seen);
+    /* Lo que toca hacer sin que nadie toque nada: la máquina o el tutorial */
+    function next(ms){
+      halt();
+      if(busy||S.over||ask)return;
+      if(demo()){if(!paused)timer=setTimeout(tutorStep,ms);}
+      else if(auto(S.turn))timer=setTimeout(machineStep,ms);
+    }
+    const after_=()=>{update();next(demo()?(S.turn?1300:700):550);};
+    /* Una jugada completa del programa */
+    function perform(m,said){
+      const p=S.turn,before=snapshot();
+      shift(m.from,m.to);endTurn(m);S.said=said||'';
+      animate({p,from:m.from,to:m.to,take:m.take,mill:m.take>=0,before,said},after_);
+    }
+    function machineStep(){
+      if(away()){next(600);return;}
+      perform(machine());
+    }
+    function tutorStep(){
+      if(away()){next(600);return;}
+      if(S.plan){perform(S.plan.move,planText());return;}
+      const p=S.turn,easy=S.cfg.tutor==='easy';
+      S.plan=p===1?{move:machine()}:easy?byRules(S,p):byPlan(S,p,S.seen);
+      update();next(p===1?1500:easy?4200:5600);
+    }
+    const human=()=>!busy&&!S.over&&!ask&&!auto(S.turn);
+    function tap(i){
+      if(!human())return;
+      const p=S.turn,o=1-p,mine=S.b[p]>>i&1,theirs=S.b[o]>>i&1;
+      if(S.take){                                      /* hay molino: elegir qué se retira */
+        if(!takeable(S.b[o]).includes(i))return;
+        const m={from:S.take.from,to:S.take.to,take:i},before=snapshot();
+        halt();endTurn(m);
+        animate({p,from:m.from,to:m.to,take:i,only:true,before},after_);
+        return;
+      }
+      let from=-1;
+      if(!S.h[p]){
+        if(mine){sel=sel===i?-1:i;update();return;}
+        if(sel<0||!(reach(S,p,sel)>>i&1))return;
+        from=sel;
+      }else if(mine||theirs)return;
+      const mill=closes(S,p,from,i)&&S.b[o]!==0,before=snapshot();
+      halt();sel=-1;shift(from,i);
+      if(mill){S.take={from,to:i};S.hint=false;}
+      else endTurn({from,to:i,take:-1});
+      animate({p,from,to:i,take:-1,mill,before},after_);
+    }
+    function hint(){
+      if(!human()||S.cfg.mode!=='hard'||S.take)return;
+      S.hint=true;update();
+    }
+    function restart(){
+      halt();stopAnim();paused=false;ask=null;
+      newGame(S.cfg,true);update();next(demo()?4500:800);
+    }
+    function setMode(mode){
+      if(mode==='tutorial'&&!demo())S.cfg.tutor=S.cfg.mode;   /* el tutorial del modo en el que estabas */
+      S.cfg.mode=mode;restart();
+    }
+    const midGame=()=>!demo()&&(S.plies>0||!!S.take)&&!S.over;
+    function confirmFirst(what){halt();stopAnim();ask=what;sel=-1;update();}
+    function pickMode(mode){
+      ask=null;
+      if(mode===S.cfg.mode){update();next(600);return;}
+      if(midGame()){confirmFirst({mode});return;}
+      if(demo()||mode==='tutorial'||S.over){setMode(mode);return;}
+      S.cfg.mode=mode;update();next(600);
+    }
+    function pickTutor(tutor){
+      if(tutor===S.cfg.tutor&&!S.over)return;
+      S.cfg.tutor=tutor;restart();
+    }
+    function go(){
+      if(ask){if(ask.mode)setMode(ask.mode);else restart();return;}
+      if(demo()){
+        if(S.over){S.cfg.tutor='hard';restart();return;}
+        paused=!paused;if(paused)halt();else next(300);
+        update();return;
+      }
+      if(midGame()){confirmFirst({});return;}
+      restart();
+    }
+
+    /* ----- lo que se cuenta ----- */
+    const list=a=>a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:String(a[0]);
+    const names=mask=>bits(mask).map(name).sort();
+    const bold=i=>'<b>'+name(i)+'</b>';
+    function told(m){                  /* la jugada de la máquina o de la otra persona */
+      const p=m.p===undefined?S.turn:m.p,machine=!two()&&p===1;
+      const subject=machine?'La máquina':two()?'El jugador '+(p+1):'';
+      const verb=m.from<0?(subject?'pone en ':'Pones en ')+name(m.to):(subject?'va de ':'Mueves de ')+name(m.from)+' a '+name(m.to);
+      const took=m.take>=0?(subject?', hace molino y retira ':', haces molino y retiras ')+(machine?'tu ficha de ':'la de ')+name(m.take):'';
+      return (subject?subject+' ':'')+verb+took+'.';
+    }
+    function planText(){
+      const p=S.turn,o=1-p,plan=S.plan,m=plan.move;
+      if(p===1)return '<span>La máquina '+(m.from<0?'pone en '+bold(m.to):'va de '+bold(m.from)+' a '+bold(m.to))+(m.take>=0?', hace molino y retira la de '+bold(m.take):'')+'.</span>';
+      const verb=m.from<0?'Pongo en ':'Muevo de ';
+      const where=m.from<0?bold(m.to):bold(m.from)+' a '+bold(m.to);
+      const take=m.take>=0?' y retiro la de '+bold(m.take):'';
+      const t=after(S,p,m),mine=names(threats(t,p)),danger=names(threats(S,o));
+      if(S.cfg.tutor==='easy'){
+        const head=(n,word)=>'<span><b>Regla '+n+' · '+word+'.</b> ';
+        const cant=danger.length&&plan.rule>2?'<span>Su amenaza en '+list(danger)+' no la puedo tapar.</span>':'';
+        if(plan.rule===1)return head(1,'cerrar')+verb+where+', completo un molino'+take+', la que más me estorba.</span>';
+        if(plan.rule===2)return head(2,'tapar')+'El rival podía cerrar en '+list(danger)+'. '+verb+where+'.</span>'+(danger.length>1&&threats(t,o)?'<span>No puedo tapar todo.</span>':'');
+        if(plan.rule===3)return head(3,'preparar')+verb+where+'.</span><span>'+(mine.length>1?'Amenazo en '+list(mine)+': solo podrá tapar uno.':'Ahora amenazo cerrar en '+mine[0]+'.')+'</span>'+cant;
+        const ways=ADJ[m.to].length;
+        return head(4,'cruce')+(danger.length?'Nada que cerrar ni preparar. ':'Nada que cerrar, tapar ni preparar. ')+verb+where+', un punto con '+ways+' caminos.</span>'+cant;
+      }
+      let out='<span>'+(plan.shut?'<b>Cierro molino.</b> ':'')+verb+where+take+'.</span>';
+      if(plan.rule==='win')return out+'<span>Con esto gano la partida.</span>';
+      const blocks=danger.includes(name(m.to));
+      if(blocks)out+='<span>Así le tapo un molino.</span>';
+      if(plan.cut.length)out+='<span>✕: si juego ahí, le doy un molino.</span>';
+      if(plan.bad)out+='<span>No puedo evitar que '+(plan.bad===1?'cierre un molino.':'prepare dos amenazas.')+'</span>';
+      const u=live(t,p),v=live(t,o);
+      const lines='Líneas vivas: yo '+u+', él '+v+'.';
+      const why={
+        sure:'Me aseguro un molino: haga lo que haga, cerraré en mi próximo turno.',
+        only:'Es la única que no le regala nada.',
+        new:'Evito repetir una posición.',
+        lines:lines+' Ninguna me deja mejor.',
+        cross:lines+' Empate: gana el cruce con más caminos.',
+        room:lines+' Empate: gana la que me deja más salidas.',
+        pairs:lines+' Empate: gana la que deja más parejas.',
+        any:lines+' Hay varias igual de buenas.'
+      };
+      const rule=plan.rule==='only'&&plan.bad?'any':plan.rule;
+      return out+(rule==='only'&&blocks?'':'<span>'+why[rule]+'</span>');
+    }
+    function verdict(){
+      const w=S.winner;
+      const title=w<0?'Tablas':two()?'Gana el jugador '+(w+1):w===0?(demo()?'¡Victoria!':'¡Has ganado!'):'Gana la máquina';
+      let why;
+      if(S.why==='rep')why='La misma posición se ha repetido tres veces.';
+      else if(S.why==='long')why='50 turnos seguidos sin ningún molino.';
+      else{
+        const l=1-w,few=S.why==='few';
+        why=two()?'El jugador '+(l+1)+(few?' se queda con dos fichas.':' no puede mover.')
+          :l===1?'La máquina'+(few?' se queda con dos fichas.':' no puede mover.')
+          :demo()?'Las blancas'+(few?' se quedan en dos.':' no pueden mover.')
+          :few?'Te quedas con dos fichas.':'No puedes mover.';
+      }
+      return {title,why};
+    }
+    function story(){
+      const easy=S.cfg.tutor==='easy';
+      if(busy)return moving.said;
+      if(S.over){
+        const v=verdict();
+        return '<strong>'+v.title+'</strong><span>'+v.why+'</span><span>'
+          +(S.winner===0?(easy?'Las reglas: cerrar, tapar, preparar y buscar cruces.':'El método: no regalar molinos y quedarse con las líneas.')
+          :'Esta vez no ha bastado: '+(easy?'pasa muy pocas veces.':'este método gana una de cada dos.'))+'</span>';
+      }
+      if(S.plan)return planText();
+      if(S.said)return S.said;
+      return easy
+        ?'<span><b>Tutorial del modo fácil.</b> Juego por ti (blancas) con cuatro reglas, por orden:</span><span>1) cerrar, 2) tapar, 3) preparar, 4) buscar cruces.</span>'
+        :'<span><b>Tutorial del modo difícil.</b> Descarto (✕) lo que regala molinos</span><span>y elijo por líneas vivas: las de un solo color.</span>';
+    }
+    function message(){
+      if(ask)return '<span>'+(ask.mode?'Cambiar a modo '+MODE[ask.mode]+' empieza':'Vas a empezar')+' una partida nueva.</span>';
+      if(demo())return story();
+      const p=S.turn;
+      if(busy){
+        if(S.take)return '<span><b>¡Molino!</b></span>';
+        return '<span>'+told({p:moving.p,from:moving.from,to:moving.to,take:moving.take})+'</span>';
+      }
+      if(S.over){
+        const v=verdict();
+        return '<strong>'+v.title+'</strong><span>'+v.why+'</span><span>'+(two()?'Partidas: '+S.score[0]+' a '+S.score[1]+'.':'Partidas ganadas: tú '+S.score[0]+', máquina '+S.score[1]+'.')+'</span>';
+      }
+      if(S.take&&!auto(p))return '<span><b>¡Molino!</b> Toca una ficha '+COLOR[1-p]+' para retirarla.</span>';
+      let out=S.last&&S.last.p!==p&&(auto(S.last.p)||two())?'<span>'+told(S.last)+'</span>':'';
+      if(auto(p))return out+'<span>La máquina está pensando…</span>';
+      const turn=two()?'Turno de las '+COLOR[p]+'s':'Te toca';
+      if(!S.plies)out+='<span>Tres fichas en línea forman un molino.</span>';
+      if(S.h[p])out+='<span><b>'+turn+':</b> coloca una ficha.</span>';
+      else{
+        if(S.plies===18||S.plies===19)out+='<span>Ya están todas: ahora se mueven.</span>';
+        out+='<span><b>'+turn+':</b> '+(sel<0?'elige una ficha.':'toca a dónde va.')+'</span>';
+      }
+      if(S.hint){
+        out+='<span>'+(threats(S,p)||threats(S,1-p)?'Pista: <span class="key star">★</span> cierras tú, <span class="key warn"></span> cierra el rival.':'Pista: ahora nadie puede cerrar un molino.')+'</span>';
+      }
+      return out;
+    }
+
+    /* ----- dibujo ----- */
+    function paintBoard(pop){
+      const st=view||S,p=S.turn,idle=!busy&&!S.over&&!ask,playing=idle&&!auto(p);
+      const taking=playing&&!!S.take?takeable(S.b[1-p]):[];
+      const dests=playing&&!S.take&&sel>=0?reach(S,p,sel):0;
+      const marked=idle&&!S.take&&(demo()?!!S.plan&&p===0&&S.cfg.tutor==='easy':playing&&(S.cfg.mode==='easy'||S.hint));
+      const star=marked?threats(S,p):0,warn=marked?threats(S,1-p):0;
+      const plan=idle&&demo()&&S.plan?S.plan:null;
+      pts.forEach((node,i)=>{
+        const c=st.b[0]>>i&1?0:st.b[1]>>i&1?1:-1;
+        let man=node.firstChild;
+        if(c<0){man?.remove();man=null;}
+        else if(!man){man=document.createElement('span');node.append(man);if(pop===i)man.dataset.pop='1';}
+        if(man)man.className='man p'+c+(man.dataset.pop&&busy?' pop':'');
+        const can=playing&&!S.take&&!S.h[p]&&c===p&&reach(S,p,i)!==0;
+        const usable=playing&&(S.take?taking.includes(i):S.h[p]?c<0:can||!!(dests>>i&1));
+        const set=(cls,on)=>node.classList.toggle(cls,!!on);
+        set('sel',playing&&sel===i);set('dest',dests>>i&1);set('can',can&&sel<0);set('takeable',taking.includes(i));
+        set('star',star>>i&1&&c<0);set('warn',warn>>i&1&&c<0);
+        set('pick',plan&&plan.move.to===i);set('from',plan&&plan.move.from===i);set('victim',plan&&plan.move.take===i);
+        set('no',plan&&c<0&&plan.cut&&plan.cut.includes(i));
+        node.disabled=!usable;
+        node.setAttribute('aria-label',name(i)+': '+(c<0?'libre':'ficha '+COLOR[c])
+          +(node.classList.contains('star')?', aquí cierras molino':'')+(node.classList.contains('warn')?', aquí puede cerrar el rival':''));
+      });
+      [0,1].forEach(q=>{
+        const tray=$('tray'+q),left=count(st.b[q])+st.h[q];
+        if(!tray.firstChild){
+          tray.innerHTML='<span class="who"></span><span class="slots">'+'<i class="slot"></i>'.repeat(9)+'</span><span class="left">quedan<b></b></span>';
+        }
+        tray.querySelector('.who').textContent=who(q);
+        tray.querySelectorAll('.slot').forEach((s,k)=>{s.className='slot'+(k<st.h[q]?' p'+q:'');});
+        tray.querySelector('b').textContent=left;
+        tray.setAttribute('aria-label',who(q)+': '+st.h[q]+' por colocar, '+left+' en juego');
+        tray.classList.toggle('on',!S.over&&(busy?moving.p:p)===q);
+      });
+    }
+    function render(){
+      const tut=demo(),p=S.turn;
+      app.classList.toggle('tutorial',tut);
+      $('mEasy').setAttribute('aria-pressed',S.cfg.mode==='easy');
+      $('mHard').setAttribute('aria-pressed',S.cfg.mode==='hard');
+      $('mDemo').setAttribute('aria-pressed',tut);
+      $('msg').innerHTML=message();
+      sala.marcador(tut?(S.over?S.plies+' turnos':'Turno '+(S.plies+(busy?0:1))):'Partidas '+S.score[0]+' – '+S.score[1]);
+      $('pick').hidden=!tut;
+      $('tEasy').setAttribute('aria-pressed',S.cfg.tutor==='easy');
+      $('tHard').setAttribute('aria-pressed',S.cfg.tutor==='hard');
+      $('btnHint').hidden=S.cfg.mode!=='hard'||S.over||!!ask||auto(p);
+      $('btnHint').disabled=S.hint||busy||!!S.take;
+      $('btnClear').hidden=!ask;
+      const button=$('btnGo'),strong=!!ask||tut||S.over;
+      button.className=strong?'primary':'ghost wide';
+      button.textContent=ask?(ask.mode?'Empezar en '+MODE[ask.mode]:'Sí, empezar')
+        :tut?(S.over?(S.cfg.tutor==='easy'?'Ver el modo difícil':'Otra demostración'):paused?'Continuar':'Pausa')
+        :S.over?'Jugar otra vez':'Nueva partida';
+    }
+    /* El tablero es el mayor cuadrado que cabe */
+    function fit(){
+      const field=$('field'),side=Math.floor(Math.min(field.clientWidth,field.clientHeight));
+      if(!side)return;
+      square.style.width=square.style.height=side+'px';
+      app.style.setProperty('--d',(side*88/vb.side).toFixed(1)+'px');
+    }
+    function update(pop){render();fit();paintBoard(pop);sala.guardar(S);}
+
+    /* ----- botones ----- */
+    $('mEasy').addEventListener('click',()=>pickMode('easy'));
+    $('mHard').addEventListener('click',()=>pickMode('hard'));
+    $('mDemo').addEventListener('click',()=>pickMode('tutorial'));
+    $('tEasy').addEventListener('click',()=>pickTutor('easy'));
+    $('tHard').addEventListener('click',()=>pickTutor('hard'));
+    $('btnGo').addEventListener('click',go);
+    $('btnHint').addEventListener('click',hint);
+    $('btnClear').addEventListener('click',()=>{ask=null;update();next(600);});
+    $('btnHelp').addEventListener('click',()=>$('dlgHelp').showModal());
+    $('helpClose').addEventListener('click',()=>$('dlgHelp').close());
+    $('btnCfg').addEventListener('click',()=>{
+      const c=S.cfg;
+      $('pl'+c.players).checked=$('fi'+c.first).checked=$('fl'+c.fly).checked=true;
+      $('coordsOn').checked=c.coords;
+      $('dlgCfg').showModal();
+    });
+    $('cfgClose').addEventListener('click',()=>$('dlgCfg').close());
+    $('cfgStart').addEventListener('click',()=>{
+      const val=n=>+root.querySelector('input[name='+n+']:checked').value;
+      const cfg={players:val('players'),first:val('first'),fly:val('fly'),mode:S.cfg.mode,tutor:S.cfg.tutor,coords:$('coordsOn').checked};
+      const keep=cfg.players===S.cfg.players;
+      $('dlgCfg').close();halt();stopAnim();paused=false;ask=null;
+      newGame(cfg,keep);layout();update();next(demo()?4500:800);
+    });
+    $('coordsOn').addEventListener('change',e=>{
+      S.cfg.coords=e.target.checked;layout();fit();sala.guardar(S);
+    });
+
+    /* ----- arranque ----- */
+    build();
+    const saved=sala.cargar();
+    if(saved&&saved.cfg&&Array.isArray(saved.b)&&Array.isArray(saved.h)&&saved.score)S=saved;
+    else newGame(DEFAULTS,false);
+    if(!MODE[S.cfg.mode])S.cfg.mode='easy';
+    if(S.cfg.tutor!=='hard')S.cfg.tutor='easy';
+    layout();update();next(demo()?(S.plies?1500:4500):800);
+    new ResizeObserver(()=>{fit();paintBoard();}).observe($('field'));
+
+    return {
+      estado:()=>S,
+      mostrar(){update();next(demo()?1500:800);},
+      ocultar(){ask=null;sel=-1;halt();stopAnim();},
+      tecla(e){
+        if($('dlgCfg').open||$('dlgHelp').open)return;
+        if(e.key==='p'||e.key==='P'){e.preventDefault();hint();}
       }
     };
   }
