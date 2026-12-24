@@ -188,10 +188,41 @@ const Sala = (() => {
     actual = null;
   }
 
+  /* Pantalla encendida mientras hay un juego abierto, sea cual sea (Screen Wake Lock).
+     Se suelta al volver al menú y tras REPOSO sin tocar nada, para no gastar batería. */
+  const pantalla = (() => {
+    const REPOSO = 10 * 60 * 1000;   // 10 minutos
+    let jugando = false, cerrojo = null, pidiendo = false, reloj = 0;
+    function soltar() {
+      const c = cerrojo;
+      cerrojo = null;
+      c?.release().catch(() => {});
+    }
+    async function actividad() {
+      clearTimeout(reloj);
+      if (!jugando) return soltar();
+      reloj = setTimeout(soltar, REPOSO);
+      if ((cerrojo && !cerrojo.released) || pidiendo || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+      pidiendo = true;
+      try {
+        const c = await navigator.wakeLock.request('screen');
+        c.addEventListener('release', () => { if (cerrojo === c) cerrojo = null; });
+        cerrojo = c;
+        if (!jugando) soltar();
+      } catch (e) {}   // sin permiso o con ahorro de batería: se reintenta al siguiente toque
+      pidiendo = false;
+    }
+    /* El móvil suelta el bloqueo al cambiar de aplicación: se vuelve a pedir al volver o al tocar */
+    ['pointerdown', 'pointerup', 'keydown'].forEach(t => addEventListener(t, actividad, true));
+    document.addEventListener('visibilitychange', actividad);
+    return { usar(si) { jugando = si; actividad(); } };
+  })();
+
   /* La dirección (#cromoclave, #inicio...) decide qué se ve */
   function ir() {
     const juego = juegos.get(location.hash.slice(1));
     salir();
+    pantalla.usar(!!juego);
     $('inicio').hidden = !!juego;
     $('barra').hidden = $('escenario').hidden = !juego;
     $('sala').style.maxWidth = (juego ? juego.ancho || 440 : 720) + 'px';
