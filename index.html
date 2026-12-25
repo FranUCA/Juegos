@@ -44,7 +44,7 @@ html,body{height:100%;margin:0}
 body{background:var(--felt-deep) radial-gradient(120% 80% at 50% 0,var(--felt),var(--felt-deep));color:var(--ink);font:15px/1.35 var(--body);-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.sala{height:100%;margin:0 auto;display:flex;flex-direction:column;gap:9px;padding:calc(8px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+.sala{height:100%;max-width:var(--ancho,720px);margin:0 auto;display:flex;flex-direction:column;gap:9px;padding:calc(8px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
 .barra{display:flex;align-items:center;gap:10px;min-height:32px}
 .barra a{color:var(--ink);text-decoration:none;white-space:nowrap;font-size:13px;padding:5px 11px 5px 9px;border:1px solid rgba(246,239,224,.3);border-radius:999px}
 .barra h1{margin:0;font:800 24px/1 var(--display);white-space:nowrap}
@@ -66,7 +66,7 @@ a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .punto.bien{background:#4cc47a}
 .punto.mal{background:#e2344a}
 @media (max-height:700px){#enlinea{margin:-4px 0;padding:0 0 0 4px;border:0;font-size:12px}#enlinea button{padding:0 10px}}
-@media (max-height:520px){#enlinea.tranquila{display:none}}
+@media (max-height:520px) and (orientation:portrait){#enlinea.tranquila{display:none}}
 button.carta{width:100%;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation}
 .enlinea button,.red button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;background:transparent;border:1px solid rgba(246,239,224,.3);border-radius:999px;padding:3px 10px}
 .red button:disabled{opacity:.4;cursor:default}
@@ -92,6 +92,18 @@ dialog.red::backdrop{background:rgba(3,16,15,.72)}
 .red .nota{margin:10px 0 0;min-height:1.35em;text-align:center;color:var(--ink-soft)}
 .libre{display:grid;place-items:center;min-height:96px;padding:14px;text-align:center;color:var(--ink-soft);border:2px dashed rgba(246,239,224,.22);border-radius:18px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Móvil apaisado: el tablero a toda la altura; en la columna derecha, la barra, el estado y los botones.
+   --lado es el ancho de esa columna y --arriba, lo que ocupan la barra y el estado (lo mide la sala). */
+@media (orientation:landscape) and (max-height:520px){
+  .sala{padding:calc(4px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .sala.jugando{--lado:clamp(290px,42%,350px);max-width:940px;display:grid;grid-template-columns:minmax(0,1fr) var(--lado);grid-template-rows:auto auto minmax(0,1fr);gap:4px 12px}
+  .jugando .barra{grid-area:1/2;z-index:1;flex-wrap:wrap;gap:2px 8px;min-height:28px}
+  .jugando .barra a{font-size:12px;padding:4px 9px 4px 7px}
+  .jugando .barra h1{font-size:18px}
+  .jugando .barra p{font-size:11.5px}
+  .jugando #enlinea{grid-area:2/2;z-index:1;margin:0}
+  .jugando .escenario{grid-area:1/1/4/3;min-width:0;min-height:0}
+}
 </style>
 </head>
 <body>
@@ -150,6 +162,16 @@ dialog.red::backdrop{background:rgba(3,16,15,.72)}
       <button type="button" class="otro" id="redSeguir">Seguir jugando</button>
       <button type="button" class="principal" id="redSi">Salir</button>
     </div>
+  </div>
+</dialog>
+
+<!-- Partida nueva entre dos móviles: uno la pide y el otro decide -->
+<dialog class="red" id="dlgNueva" aria-labelledby="nuevaTitulo">
+  <h2 id="nuevaTitulo" tabindex="-1" autofocus>Partida nueva</h2>
+  <p id="nuevaTexto" role="status"></p>
+  <div class="actions">
+    <button type="button" class="otro" id="nuevaNo">Cancelar</button>
+    <button type="button" class="principal" id="nuevaSi">Aceptar</button>
   </div>
 </dialog>
 
@@ -215,6 +237,21 @@ dialog ul{margin:0;padding-left:18px}
 dialog li{margin-bottom:8px}
 .demo{display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:50%;vertical-align:-1px}
 @media (max-width:340px){.mode button{padding:4px 7px;font-size:12.5px}.tools button{padding:5px 7px;font-size:12.5px}}   /* móviles muy estrechos */
+/* móvil apaisado: el tablero a la izquierda y lo demás a la derecha, debajo de la barra */
+@media (orientation:landscape) and (max-height:520px){
+  .app{display:grid;grid-template-columns:minmax(0,1fr) var(--lado);grid-template-rows:auto minmax(0,1fr);gap:6px 12px}
+  .board{grid-area:1/1/3/2;min-width:0}
+  .controls{grid-area:1/2;margin-top:var(--arriba,34px)}
+  .mode button{padding:4px 8px;font-size:12.5px}
+  .tools button{padding:5px 8px;font-size:12.5px}
+  .app .dock{grid-area:2/2;min-height:0;gap:6px}
+  .app .dock #msg{flex:1;min-height:0;overflow-y:auto;justify-content:flex-start;font-size:13.5px}
+  .app .dock #msg>:first-child{margin-top:auto}
+  .app .dock #msg>:last-child{margin-bottom:auto}
+  .app .dock #msg strong{font-size:18px}
+  .app .dock .actions button{padding-top:9px;padding-bottom:9px}
+  .app .dock .actions .pick button{padding:0 12px}
+}
 </style>
 </template>
 
@@ -319,7 +356,8 @@ const Sala = (() => {
     $('inicio').hidden = !!juego;
     $('barra').hidden = $('escenario').hidden = !juego;
     $('enlinea').hidden = !(juego && enLinea);
-    $('sala').style.maxWidth = (juego ? juego.ancho || 440 : 720) + 'px';
+    $('sala').style.setProperty('--ancho', (juego ? juego.ancho || 440 : 720) + 'px');
+    $('sala').classList.toggle('jugando', !!juego);
     if (!juego) { pintarMenu(); return; }
     actual = enLinea ? 'partida' : juego.id;
     $('titulo').innerHTML = juego.tituloHTML || juego.titulo;
@@ -330,6 +368,14 @@ const Sala = (() => {
     else if (enLinea) montarPartida();
     else montar(juego);
     if (enLinea) pintarRed();
+    medir();
+  }
+
+  /* Apaisado: los juegos dejan libre, arriba a la derecha, lo que ocupan la barra y el estado */
+  function medir() {
+    const fondo = $('escenario').getBoundingClientRect().top;
+    const abajo = ['barra', 'enlinea'].map(id => $(id).getBoundingClientRect()).filter(r => r.height).map(r => r.bottom);
+    if (abajo.length) $('sala').style.setProperty('--arriba', Math.max(0, Math.ceil(Math.max(...abajo) - fondo + 6)) + 'px');
   }
 
   function carta(icono, titulo, texto, destino) {
@@ -460,7 +506,9 @@ const Sala = (() => {
       yo: p.yo,
       preferencias: Object.assign({}, g?.cfg, g?.numbers !== undefined && { numbers: g.numbers }, modo && { mode: modo }, cfg),
       carga: () => p.carga(),
-      enviar: c => p.enviar(c)
+      enviar: c => p.enviar(c),
+      hayRival: () => p === partida && hayRival(),
+      pedirNueva: (g, cfg) => p === partida && pedirNueva(g, cfg)
     });
     reg.caja.hidden = actual !== 'partida';
   }
@@ -475,6 +523,7 @@ const Sala = (() => {
     partida?.salir();
     partida = null;
     esperando = false;
+    callar();
     quitarJuegoPartida();
     try { localStorage.removeItem('sala.red'); localStorage.removeItem('sala.red.vista'); } catch (e) {}
   }
@@ -493,6 +542,69 @@ const Sala = (() => {
         $('dlgRed').close();
         if (location.hash !== '#partida') location.hash = 'partida';
       }
+    }
+    pintarPeticion();
+  }
+
+  /* ----- partida nueva a media partida: quien la pide espera y el rival decide ----- */
+  let aviso = null;                 // qué se está preguntando: 'pido', 'piden' o 'no'
+  const hayRival = () => !!partida && ['juntos', 'ausente', 'conectando'].includes(partida.situacion());
+
+  function pedirNueva(g, cfg) {
+    if (!hayRival()) return false;  // no hay a quién preguntar: el juego empieza sin más
+    partida.pedir(g, cfg);
+    return true;
+  }
+  function decir(cual, titulo, texto, no, si) {
+    aviso = cual;
+    $('nuevaTitulo').textContent = titulo;
+    $('nuevaTexto').textContent = texto;
+    $('nuevaNo').textContent = no || '';
+    $('nuevaNo').hidden = !no;
+    $('nuevaSi').textContent = si || '';
+    $('nuevaSi').hidden = !si;
+    if (!$('dlgNueva').open) $('dlgNueva').showModal();
+  }
+  function callar() {
+    aviso = null;
+    if ($('dlgNueva').open) $('dlgNueva').close();
+  }
+  function pintarPeticion() {
+    const p = partida;
+    if (!p) return callar();
+    const g = p.carga()?.g, s = p.situacion();
+    let mia = p.miPeticion(), su = p.suPeticion();
+    const r = p.suRespuesta();
+    if (r) {
+      p.anular();
+      if (r.si) return callar();
+      return decir('no', 'Partida nueva', 'Tu rival prefiere seguir jugando.', null, 'Vale');
+    }
+    if (mia && (mia.g !== g || s === 'fuera' || s === 'cerrada')) { p.anular(); mia = null; }   // ya no hace falta
+    if (su && su.g !== g) su = null;
+    if (mia && su && p.yo) { p.anular(); return aceptar(su); }          // la hemos pedido los dos
+    if (mia) {
+      decir('pido', 'Partida nueva', s === 'conectando' ? 'Sin conexión. Reintentando…'
+        : s !== 'juntos' ? 'Tu rival no está conectado. Le saldrá la pregunta cuando vuelva.'
+        : p.rivalAntiguo() ? 'Tu rival tiene la versión anterior: que cierre la aplicación y la abra otra vez.'
+        : 'Esperando a que tu rival acepte…', 'Cancelar');
+    } else if (su) {
+      decir('piden', '¿Partida nueva?', 'Tu rival quiere empezar otra partida de ' + juegos.get(p.juego).titulo +
+        '. La que estáis jugando se perderá.', 'Seguir jugando', 'Aceptar');
+    } else if (aviso !== 'no') callar();
+  }
+  function aceptar(su) {
+    callar();
+    partida.responder(su.n, true);
+    abiertos.get('partida')?.api.nueva?.(su.cfg || {});
+  }
+  function negar() {
+    const antes = aviso;
+    callar();
+    if (antes === 'pido') partida?.anular();
+    else if (antes === 'piden') {
+      const su = partida?.suPeticion();
+      if (su) partida.responder(su.n, false);
     }
   }
 
@@ -536,17 +648,30 @@ const Sala = (() => {
     });
     $('redSeguir').addEventListener('click', () => d.close());
     $('redSi').addEventListener('click', () => { dejarPartida(); d.close(); location.hash = 'inicio'; });
+
+    const n = $('dlgNueva');
+    $('nuevaNo').addEventListener('click', negar);
+    $('nuevaSi').addEventListener('click', () => {
+      const su = aviso === 'piden' && partida?.suPeticion();
+      if (su) aceptar(su); else callar();
+    });
+    n.addEventListener('cancel', e => { e.preventDefault(); negar(); });     // Escape o «atrás»
+    n.addEventListener('close', () => { if (!n.open && aviso) negar(); });
   }
 
   function arrancar(datos) {
     previo = (datos && datos.juegos) || {};
     conectarDialogo();
+    const vigia = new ResizeObserver(medir);
+    vigia.observe($('barra'));
+    vigia.observe($('enlinea'));
+    addEventListener('resize', medir);
     addEventListener('hashchange', ir);
     ir();
   }
 
   addEventListener('keydown', e => {
-    if (actual && !$('dlgRed').open && !e.ctrlKey && !e.metaKey && !e.altKey) abiertos.get(actual)?.api.tecla?.(e);
+    if (actual && !$('dlgRed').open && !$('dlgNueva').open && !e.ctrlKey && !e.metaKey && !e.altKey) abiertos.get(actual)?.api.tecla?.(e);
   });
   window.claude?.hot?.snapshot?.(() => {
     const estado = { ...previo };
@@ -679,9 +804,10 @@ const Red = (() => {
     const base = RAIZ + d.codigo + '/', mio = aparato() + d.yo;
     let est = d.est || null, con = null, viva = true, abriendo = false, intentos = 0, reloj = 0;
     let otro = null, guardado = false;      // presencia del rival; ¿tiene el servidor el estado?
+    let pide = null, resp = null;           // mi petición de partida nueva; mi respuesta a la suya
 
     const publica = (tema, dato) => con?.publicar(base + tema, dato === null ? '' : JSON.stringify(dato));
-    const presente = (on, adios) => publica('p' + d.yo, { c: mio, on, adios });
+    const presente = (on, adios) => publica('p' + d.yo, { c: mio, on, adios, app: 2, pide, resp });
     const subir = () => { if (est && !(d.yo && otro?.adios)) publica('estado', est); };
 
     function llega(tema, texto, retenido) {
@@ -746,6 +872,14 @@ const Red = (() => {
         subir();
         avisar.cambio(api);
       },
+      /* Partida nueva: la petición y la respuesta viajan con la presencia de cada uno, sin tocar el estado */
+      pedir(g, cfg) { pide = { n: azar(6), g, cfg }; presente(1); avisar.cambio(api); },
+      anular() { if (pide) { pide = null; presente(1); } },
+      responder(n, si) { resp = { n, si: si ? 1 : 0 }; presente(1); },
+      miPeticion: () => pide,
+      suPeticion: () => otro?.on && otro.pide && otro.pide.n !== resp?.n ? otro.pide : null,
+      suRespuesta: () => pide && otro?.resp && otro.resp.n === pide.n ? otro.resp : null,
+      rivalAntiguo: () => !!otro?.on && !otro.app,
       situacion() {
         if (!con) return 'conectando';
         if (otro?.adios) return d.yo ? 'cerrada' : 'fuera';
@@ -755,6 +889,7 @@ const Red = (() => {
       datos: () => ({ codigo: d.codigo, yo: d.yo, servidor: d.servidor, juego: api.juego, est }),
       salir() {
         if (con) {
+          pide = null;
           presente(0, 1);
           if (!d.yo) publica('estado', null);      // quien la creó la borra
           con.cerrar();
@@ -881,6 +1016,16 @@ try {
 .swatch:active .peg{transform:scale(.88)}
 .swatch:disabled{opacity:.25}
 .mode button:disabled:not([aria-pressed="true"]){opacity:.45}
+@media (orientation:landscape) and (max-height:520px){
+  .board{padding:4px 8px}
+  .secret{padding-bottom:4px;margin-bottom:2px}
+  .vault{padding:2px 0}
+  .rows{padding-bottom:2px}
+  .row{min-height:calc(var(--d) + 3px)}
+  .hole::before{content:"";position:absolute;inset:-2px -9px}   /* más sitio para el dedo */
+  .palette{gap:5px}
+  .swatch{max-width:38px}
+}
 
 </style>
 
@@ -1193,9 +1338,10 @@ Sala.registrar({
     function fit(){
       const board=$('board'),{pegs}=S.cfg,tries=rowsN();
       if(!board.clientHeight)return;
-      const byHeight=(board.clientHeight-32)/(tries+1.3)-4;
+      const bajo=matchMedia('(orientation:landscape) and (max-height:520px)').matches;   /* apaisado: más apretado */
+      const byHeight=bajo?(board.clientHeight-22)/(tries+1)-3:(board.clientHeight-32)/(tries+1.3)-4;
       const byWidth=(board.clientWidth-16-20-(face()==='hard'?54:20)-12)/pegs-6;
-      app.style.setProperty('--d',Math.floor(Math.max(26,Math.min(46,byHeight,byWidth)))+'px');
+      app.style.setProperty('--d',Math.floor(Math.max(bajo?18:26,Math.min(46,byHeight,byWidth)))+'px');
     }
     function follow(){
       const box=$('rows'),row=rowEls[S.phase==='end'?S.rows.length-1:S.rows.length];
@@ -1468,6 +1614,8 @@ Sala.registrar({
       $('dlgCfg').close();
       if(cfg.players===3){sala.invitar(cfg);return;}
       if(net)cfg.players=2;
+      /* con otro móvil y el código ya escondido, antes se pregunta al rival */
+      if(net&&S.phase==='play'&&net.pedirNueva(S.g,{colors:cfg.colors,pegs:cfg.pegs,tries:cfg.tries,repeat:cfg.repeat})){update();return;}
       newGame(cfg,!!net);build();update();if(net)enviar();play(3500);
     });
     $('numbers').addEventListener('change',e=>{
@@ -1517,6 +1665,7 @@ Sala.registrar({
       estado:()=>S,
       mostrar(){update();play(S.rows.length?1500:3500);},
       remoto,
+      nueva(c){Object.assign(S.cfg,c);root.querySelectorAll('dialog[open]').forEach(d=>d.close());restart();},
       ocultar(){ask=null;stop();},
       tecla(e){
         if(demo()||$('dlgCfg').open||$('dlgHelp').open)return;
@@ -1576,7 +1725,8 @@ Sala.registrar({
 .key{display:inline-block;min-width:22px;padding:0 5px;border-radius:999px;font:700 12px/18px var(--body);text-align:center}
 .key.extra{background:var(--brass);color:var(--brass-ink)}
 .key.take{background:#121015;color:#f6efe0;box-shadow:0 0 0 1px #f6efe0}
-@media (max-height:540px){.app{overflow-y:auto}.board{flex:none;height:300px}}   /* móvil apaisado */
+@media (max-height:540px) and (orientation:portrait){.app{overflow-y:auto}.board{flex:none;height:300px}}   /* pantalla baja */
+@media (orientation:landscape) and (max-height:520px){.board{padding:4px 8px}}
 </style>
 
 <div class="app">
@@ -1933,7 +2083,7 @@ Sala.registrar({
         :'<span><b>Tutorial del modo difícil.</b> Juego por ti y pongo a cada casilla su saldo:</span><span>lo que gano menos lo más que ganará después el rival.</span>';
     }
     function message(){
-      if(ask)return '<span>'+(ask.mode?'Cambiar a modo '+MODE[ask.mode]+' empieza':'Vas a empezar')+' una partida nueva.</span>';
+      if(ask)return '<span>'+(ask.mode?'Cambiar a modo '+MODE[ask.mode]+' empieza una partida nueva.':net&&net.hayRival()?'Vas a pedir a tu rival una partida nueva.':'Vas a empezar una partida nueva.')+'</span>';
       if(demo())return story();
       const two=S.cfg.players===2,p=S.turn;
       if(busy){
@@ -1987,7 +2137,7 @@ Sala.registrar({
       $('btnClear').hidden=!ask;
       const go=$('btnGo'),strong=!!ask||tut||S.over;
       go.className=strong?'primary':'ghost wide';
-      go.textContent=ask?(ask.mode?'Empezar en '+MODE[ask.mode]:'Sí, empezar')
+      go.textContent=ask?(ask.mode?'Empezar en '+MODE[ask.mode]:net&&net.hayRival()?'Sí, pedirla':'Sí, empezar')
         :tut?(S.over?(S.cfg.tutor==='easy'?'Ver el modo difícil':'Otra demostración'):paused?'Continuar':'Pausa')
         :S.over?'Jugar otra vez':'Nueva partida';
     }
@@ -1995,7 +2145,8 @@ Sala.registrar({
     function fit(){
       const H=board.clientHeight,W=board.clientWidth;
       if(!H)return;
-      const d=Math.floor(Math.max(40,Math.min(96,(H-16)/6-7,(W-68)/3.2)));
+      const bajo=matchMedia('(orientation:landscape) and (max-height:520px)').matches;   /* apaisado: más apretado */
+      const d=Math.floor(Math.max(bajo?34:40,Math.min(96,bajo?(H-8)/6-5:(H-16)/6-7,(W-68)/3.2)));
       app.style.setProperty('--d',d+'px');
       app.style.setProperty('--bead',Math.round(Math.max(7,d*.185))+'px');
     }
@@ -2076,6 +2227,8 @@ Sala.registrar({
       S.cfg.mode=mode;restart();
     }
     const midGame=()=>!demo()&&S.moves>0&&!S.over;
+    /* Con otro móvil y a media partida, antes hay que preguntar al rival */
+    const preguntado=c=>!!net&&midGame()&&net.pedirNueva(S.g,c);
     function confirmFirst(what){halt();stopAnim();ask=what;update();}
     function pickMode(mode){
       ask=null;
@@ -2090,7 +2243,12 @@ Sala.registrar({
       S.cfg.tutor=tutor;restart();
     }
     function go(){
-      if(ask){if(ask.mode)setMode(ask.mode);else restart();return;}
+      if(ask){
+        if(ask.mode){setMode(ask.mode);return;}
+        ask=null;
+        if(preguntado({}))update();else restart();
+        return;
+      }
       if(demo()){
         if(S.over){S.cfg.tutor='hard';restart();return;}
         paused=!paused;if(paused)halt();else next(300);
@@ -2123,7 +2281,7 @@ Sala.registrar({
       const cfg={players:val('players'),seeds:val('seeds'),first:val('first'),sweep:val('sweep'),mode:S.cfg.mode,tutor:S.cfg.tutor,numbers:$('numbers').checked};
       $('dlgCfg').close();
       if(cfg.players===3){sala.invitar(cfg);return;}
-      if(net)cfg.players=2;
+      if(net){cfg.players=2;if(preguntado({seeds:cfg.seeds,sweep:cfg.sweep})){ask=null;update();return;}}
       const keep=cfg.players===S.cfg.players;
       halt();stopAnim();paused=false;ask=null;
       newGame(cfg,keep);if(net){cola.length=0;enviar(null);}update();next(demo()?4000:800);
@@ -2174,6 +2332,7 @@ Sala.registrar({
       estado:()=>S,
       mostrar(){update();next(demo()?1500:800);pendientes();},
       remoto(c){cola.push(c);pendientes();},
+      nueva(c){Object.assign(S.cfg,c);root.querySelectorAll('dialog[open]').forEach(d=>d.close());restart();},
       ocultar(){ask=null;halt();stopAnim();},
       tecla(e){
         if(demo()||$('dlgCfg').open||$('dlgHelp').open)return;
@@ -2241,7 +2400,8 @@ Sala.registrar({
 .key.star{background:var(--brass);color:var(--brass-ink)}
 .key.warn{box-shadow:inset 0 0 0 4px #e2344a,0 0 0 1px #f6efe0}
 @media (max-height:620px){#msg,.tutorial #msg{min-height:80px;font-size:13.5px}.tray{height:22px}.left b{font-size:15px}}
-@media (max-height:540px){.app{overflow-y:auto}.board{flex:none;height:100%;min-height:260px}}   /* móvil apaisado */
+@media (max-height:540px) and (orientation:portrait){.app{overflow-y:auto}.board{flex:none;height:100%;min-height:260px}}   /* pantalla baja */
+@media (orientation:landscape) and (max-height:520px){.board{gap:2px;padding:4px 6px}.tray{height:18px}}
 </style>
 
 <div class="app">
@@ -2718,6 +2878,8 @@ Sala.registrar({
       S.cfg.mode=mode;restart();
     }
     const midGame=()=>!demo()&&(S.plies>0||!!S.take)&&!S.over;
+    /* Con otro móvil y a media partida, antes hay que preguntar al rival */
+    const preguntado=c=>!!net&&midGame()&&net.pedirNueva(S.g,c);
     function confirmFirst(what){halt();stopAnim();ask=what;sel=-1;update();}
     function pickMode(mode){
       ask=null;
@@ -2732,7 +2894,12 @@ Sala.registrar({
       S.cfg.tutor=tutor;restart();
     }
     function go(){
-      if(ask){if(ask.mode)setMode(ask.mode);else restart();return;}
+      if(ask){
+        if(ask.mode){setMode(ask.mode);return;}
+        ask=null;
+        if(preguntado({}))update();else restart();
+        return;
+      }
       if(demo()){
         if(S.over){S.cfg.tutor='hard';restart();return;}
         paused=!paused;if(paused)halt();else next(300);
@@ -2822,7 +2989,7 @@ Sala.registrar({
         :'<span><b>Tutorial del modo difícil.</b> Descarto (✕) lo que regala molinos</span><span>y elijo por líneas vivas: las de un solo color.</span>';
     }
     function message(){
-      if(ask)return '<span>'+(ask.mode?'Cambiar a modo '+MODE[ask.mode]+' empieza':'Vas a empezar')+' una partida nueva.</span>';
+      if(ask)return '<span>'+(ask.mode?'Cambiar a modo '+MODE[ask.mode]+' empieza una partida nueva.':net&&net.hayRival()?'Vas a pedir a tu rival una partida nueva.':'Vas a empezar una partida nueva.')+'</span>';
       if(demo())return story();
       const p=S.turn;
       if(busy){
@@ -2903,7 +3070,7 @@ Sala.registrar({
       $('btnClear').hidden=!ask;
       const button=$('btnGo'),strong=!!ask||tut||S.over;
       button.className=strong?'primary':'ghost wide';
-      button.textContent=ask?(ask.mode?'Empezar en '+MODE[ask.mode]:'Sí, empezar')
+      button.textContent=ask?(ask.mode?'Empezar en '+MODE[ask.mode]:net&&net.hayRival()?'Sí, pedirla':'Sí, empezar')
         :tut?(S.over?(S.cfg.tutor==='easy'?'Ver el modo difícil':'Otra demostración'):paused?'Continuar':'Pausa')
         :S.over?'Jugar otra vez':'Nueva partida';
     }
@@ -2939,7 +3106,7 @@ Sala.registrar({
       const cfg={players:val('players'),first:val('first'),fly:val('fly'),mode:S.cfg.mode,tutor:S.cfg.tutor,coords:$('coordsOn').checked};
       $('dlgCfg').close();
       if(cfg.players===3){sala.invitar(cfg);return;}
-      if(net)cfg.players=2;
+      if(net){cfg.players=2;if(preguntado({fly:cfg.fly})){ask=null;update();return;}}
       const keep=cfg.players===S.cfg.players;
       halt();stopAnim();paused=false;ask=null;
       newGame(cfg,keep);if(net){cola.length=0;enviar(null);}layout();update();next(demo()?4500:800);
@@ -2993,6 +3160,7 @@ Sala.registrar({
       estado:()=>S,
       mostrar(){update();next(demo()?1500:800);pendientes();},
       remoto(c){cola.push(c);pendientes();},
+      nueva(c){Object.assign(S.cfg,c);sel=-1;root.querySelectorAll('dialog[open]').forEach(d=>d.close());restart();},
       ocultar(){ask=null;sel=-1;halt();stopAnim();},
       tecla(e){
         if($('dlgCfg').open||$('dlgHelp').open)return;
